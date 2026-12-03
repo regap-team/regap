@@ -1,19 +1,28 @@
 "use client";
 
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import {
+	type FormEvent,
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import { useModalFocus } from "@/hooks/use-modal-focus";
-import { isPaperList, paperSourceUrl } from "@/lib/research-data";
+import { requestPaperSearch } from "@/lib/paper-search-client";
+import { paperSourceUrl } from "@/lib/research-data";
 import type { Paper } from "@/lib/research-models";
 import { findDuplicatePaper } from "@/lib/scholarly-search";
 
 export function PaperSearchDialog({
 	papers,
 	initialQuery,
+	autoSearch = false,
 	onClose,
 	onImport,
 }: {
 	papers: Paper[];
 	initialQuery: string;
+	autoSearch?: boolean;
 	onClose: () => void;
 	onImport: (paper: Paper) => string;
 }) {
@@ -27,8 +36,7 @@ export function PaperSearchDialog({
 	const modalRef = useModalFocus<HTMLDivElement>(onClose);
 	useEffect(() => () => controller.current?.abort(), []);
 
-	async function search(event: FormEvent<HTMLFormElement>) {
-		event.preventDefault();
+	const performSearch = useCallback(async (searchQuery: string) => {
 		controller.current?.abort();
 		const request = new AbortController();
 		controller.current = request;
@@ -38,23 +46,11 @@ export function PaperSearchDialog({
 		setResults([]);
 		setSearched(false);
 		try {
-			const response = await fetch(
-				`/api/papers?q=${encodeURIComponent(query.trim())}`,
-				{ signal: request.signal },
-			);
-			const data = await response.json();
-			if (!response.ok)
-				throw new Error(
-					typeof data.error === "string"
-						? data.error
-						: "Search failed. Try again.",
-				);
-			if (!isPaperList(data.papers))
-				throw new Error(
-					"Search returned invalid paper records. Please try again.",
-				);
+			const found = await requestPaperSearch(searchQuery, {
+				signal: request.signal,
+			});
 			if (!request.signal.aborted) {
-				setResults(data.papers);
+				setResults(found);
 				setSearched(true);
 			}
 		} catch (failure) {
@@ -67,6 +63,17 @@ export function PaperSearchDialog({
 		} finally {
 			if (!request.signal.aborted) setLoading(false);
 		}
+	}, []);
+
+	useEffect(() => {
+		if (autoSearch && initialQuery.trim().length >= 3)
+			void performSearch(initialQuery);
+		return () => controller.current?.abort();
+	}, [autoSearch, initialQuery, performSearch]);
+
+	function search(event: FormEvent<HTMLFormElement>) {
+		event.preventDefault();
+		void performSearch(query);
 	}
 
 	return (

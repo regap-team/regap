@@ -25,6 +25,7 @@ The graph uses native WebGL with a fallback, displaying up to **16 gaps, 28 pape
 ### Complete the evidence workflow
 
 1. **Find papers** → search a title/topic → import a real paper. OpenAlex sends metadata, not an assessment of the paper's claims.
+	You can also type a topic in the top search field and press **Enter** or select its search icon. This opens scholarly search and runs the query. Typing alone filters saved records in the current collection.
 2. Open the paper in **Paper library**, follow its original source, then **Add source evidence**. Paste an exact passage and its page/section; mark it checked only after reading the source.
 3. In **Gap explorer**, create a candidate, select its papers and supporting passages, and state what needs checking next.
 4. Open the candidate's **Challenge and review** section. Search related work, import additional papers if needed, capture relevant evidence and record which sources were reviewed. Save the decision and explain uncertainty. Recording a query alone does not certify an exhaustive search.

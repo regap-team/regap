@@ -239,9 +239,10 @@ export function ImmersiveWorkspace() {
 		id: "paper-1",
 	});
 	const [showAddPaper, setShowAddPaper] = useState(false);
-	const [paperSearch, setPaperSearch] = useState<{ query: string } | null>(
-		null,
-	);
+	const [paperSearch, setPaperSearch] = useState<{
+		query: string;
+		autoSearch?: boolean;
+	} | null>(null);
 	const [showAddGap, setShowAddGap] = useState(false);
 	const [gapToEdit, setGapToEdit] = useState<Gap | null>(null);
 	const [showExperimentForm, setShowExperimentForm] = useState(false);
@@ -958,20 +959,40 @@ export function ImmersiveWorkspace() {
 							LOCAL-FIRST / NO SYNC
 						</div>
 						<div className="topbar-actions">
-							<label className="global-search">
-								<Search size={17} />
+							<form
+								className="global-search"
+								aria-label="Search saved items and scholarly papers"
+								onSubmit={(event) => {
+									event.preventDefault();
+									if (dataReady)
+										setPaperSearch({
+											query: query.trim(),
+											autoSearch: query.trim().length >= 3,
+										});
+								}}
+							>
+								<button
+									className="global-search-submit"
+									type="submit"
+									aria-label="Search scholarly papers online"
+									disabled={!dataReady}
+									title="Search scholarly papers online"
+								>
+									<Search size={17} />
+								</button>
 								<input
 									ref={searchRef}
 									type="search"
 									value={query}
 									onChange={(event) => setQuery(event.target.value)}
 									aria-label="Search current section"
-									placeholder="Search your workspace..."
+									placeholder="Type a topic, then press Enter"
+									title="Typing filters saved items. Press Enter to search scholarly papers online."
 								/>
 								<span>
 									<Command size={12} /> K
 								</span>
-							</label>
+							</form>
 							<button
 								type="button"
 								className="icon-button header-control"
@@ -1515,7 +1536,9 @@ export function ImmersiveWorkspace() {
 										gap={selectedGap}
 										papers={papers}
 										onSave={(review) => saveGapReview(selectedGap.id, review)}
-										onSearch={(query) => setPaperSearch({ query })}
+										onSearch={(query) =>
+											setPaperSearch({ query, autoSearch: true })
+										}
 									/>
 								)}
 								<button
@@ -1576,6 +1599,7 @@ export function ImmersiveWorkspace() {
 				<PaperSearchDialog
 					papers={papers}
 					initialQuery={paperSearch.query}
+					autoSearch={paperSearch.autoSearch}
 					onClose={() => setPaperSearch(null)}
 					onImport={importScholarlyPaper}
 				/>

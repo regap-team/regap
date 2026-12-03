@@ -167,16 +167,15 @@ async function run() {
 			},
 		}),
 	);
-	await page.getByRole("button", { name: "Find papers", exact: true }).click();
+	await page
+		.getByRole("searchbox", { name: "Search current section" })
+		.fill("fixture research topic");
+	await page
+		.getByRole("searchbox", { name: "Search current section" })
+		.press("Enter");
 	const scholarlyDialog = page.getByRole("dialog", {
 		name: "Find scholarly papers",
 	});
-	await scholarlyDialog
-		.getByLabel("Topic or paper title")
-		.fill("fixture research topic");
-	await scholarlyDialog
-		.getByRole("button", { name: "Search scholarly papers", exact: true })
-		.click();
 	await scholarlyDialog
 		.getByRole("button", { name: "Import paper", exact: true })
 		.click();
