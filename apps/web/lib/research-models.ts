@@ -19,7 +19,7 @@ export type Paper = {
 	doi?: string;
 	url?: string;
 	provenance?: {
-		provider: "OpenAlex";
+		provider: "OpenAlex" | "Crossref";
 		sourceId: string;
 		retrievedAt: string;
 	};

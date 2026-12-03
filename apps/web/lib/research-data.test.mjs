@@ -180,3 +180,39 @@ test("demo fixture IDs can be resolved without importing the fixtures", () => {
 test("legacy orphaned gaps are preserved for manual recovery", () => {
 	assert.equal(isGapList([{ ...gap, sourceIds: [] }]), true);
 });
+
+test("Crossref imports and their provenance survive backup validation", () => {
+	const imported = {
+		...paper,
+		id: "imported-crossref-1",
+		provenance: {
+			provider: "Crossref",
+			sourceId: "https://doi.org/10.1000/test.2026",
+			retrievedAt: "2026-12-03T00:00:00.000Z",
+		},
+	};
+	assert.equal(isPaperList([imported]), true);
+	assert.equal(
+		parseWorkspaceExport(
+			backup({
+				version: 2,
+				customPapers: [imported],
+				customGaps: [],
+				experiments: [],
+				savedGapIds: [],
+			}),
+		).customPapers[0].provenance.provider,
+		"Crossref",
+	);
+	for (const provenance of [
+		{ ...imported.provenance, provider: "Unknown source" },
+		{
+			...imported.provenance,
+			sourceId: "https://untrusted.example/10.1000/test.2026",
+		},
+		{ ...imported.provenance, sourceId: "https://doi.org/not-a-doi" },
+		{ ...imported.provenance, sourceId: "https://doi.org/10.1000/%E0%A4%A" },
+		{ ...imported.provenance, retrievedAt: "not a date" },
+	])
+		assert.equal(isPaperList([{ ...imported, provenance }]), false);
+});
