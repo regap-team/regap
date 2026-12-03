@@ -1,23 +1,6 @@
-export type Paper = {
-	id: string;
-	title: string;
-	authors: string;
-	year: number;
-	venue: string;
-	summary: string;
-	limitation: string;
-	doi?: string;
-	url?: string;
-};
+import type { Gap, Paper } from "./research-models";
 
-export type Gap = {
-	id: string;
-	title: string;
-	confidence: "Needs validation" | "Evidence reviewed";
-	description: string;
-	sourceIds: string[];
-	nextStep: string;
-};
+export type { Gap, Paper } from "./research-models";
 
 // These records are fictional and exist only for frontend testing.
 export const demoPapers: Paper[] = [

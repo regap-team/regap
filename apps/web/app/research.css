@@ -1,0 +1,141 @@
+/* Evidence workflow additions use the existing workspace palette and typography. */
+.section-action {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	flex-wrap: wrap;
+}
+.scholarly-modal {
+	width: min(48rem, calc(100vw - 2rem));
+}
+.scholarly-results {
+	display: grid;
+	gap: 1rem;
+}
+.scholarly-result {
+	padding: 1rem 0;
+	border-bottom: 1px solid var(--rg-border);
+}
+.scholarly-result h3 {
+	font-size: 1.125rem;
+	line-height: 1.5;
+	margin: 0 0 0.5rem;
+	overflow-wrap: anywhere;
+}
+.scholarly-result p,
+.scholarly-result summary {
+	font-size: 1rem;
+	line-height: 1.65;
+	color: var(--rg-secondary);
+}
+.scholarly-result .ghost-button {
+	margin-top: 0.75rem;
+}
+.research-panel {
+	border-top: 1px solid var(--rg-border);
+	margin-top: 1.5rem;
+	padding-top: 1.5rem;
+}
+.research-panel h4 {
+	font-size: 1rem;
+}
+.research-help,
+.research-panel p,
+.research-panel time {
+	font-size: 0.875rem;
+	line-height: 1.7;
+	color: var(--rg-secondary);
+	overflow-wrap: anywhere;
+}
+.research-form {
+	margin-top: 1rem;
+}
+.research-form label {
+	font-size: 0.875rem;
+}
+.research-form input,
+.research-form textarea,
+.research-form select {
+	font-size: 1rem;
+	min-width: 0;
+	width: 100%;
+}
+.workspace-form .research-check {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.65rem;
+	line-height: 1.6;
+	font-size: 0.875rem;
+	overflow-wrap: anywhere;
+}
+.research-check input[type="checkbox"] {
+	width: 1.1rem;
+	height: 1.1rem;
+	min-width: 1.1rem;
+	margin-top: 0.25rem;
+	accent-color: var(--rg-purple);
+}
+.research-source-picker {
+	display: grid;
+	gap: 0.75rem;
+	border: 1px solid var(--rg-border);
+	border-radius: 0.5rem;
+	padding: 0.75rem;
+	max-height: 18rem;
+	overflow-y: auto;
+}
+.research-source-picker legend {
+	font-size: 0.875rem;
+	font-weight: 650;
+}
+.evidence-record {
+	margin: 1rem 0;
+	border-left: 3px solid var(--rg-purple);
+	padding: 0.25rem 0 0.25rem 0.85rem;
+	overflow-wrap: anywhere;
+}
+.evidence-record strong {
+	font-size: 0.875rem;
+	text-transform: none;
+}
+.evidence-record blockquote {
+	font-size: 1rem;
+	line-height: 1.75;
+	white-space: pre-wrap;
+	margin: 0.75rem 0;
+}
+.evidence-record .evidence-location {
+	font-weight: 650;
+}
+.research-error {
+	color: #9b2335;
+	background: #fff1f2;
+	padding: 0.75rem;
+	border: 1px solid #e9a3b0;
+	border-radius: 0.5rem;
+	font-size: 0.875rem;
+}
+.research-feedback {
+	color: var(--rg-text);
+	font-size: 0.875rem;
+	line-height: 1.6;
+	overflow-wrap: anywhere;
+}
+.research-panel a,
+.scholarly-result a,
+.research-help a {
+	color: var(--rg-purple);
+	text-decoration: underline;
+}
+.research-form .primary-button,
+.research-panel > .ghost-button {
+	margin-top: 0.5rem;
+}
+@media (max-width: 600px) {
+	.section-action {
+		width: 100%;
+	}
+	.section-action button {
+		flex: 1;
+	}
+}

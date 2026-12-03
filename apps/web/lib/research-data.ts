@@ -1,4 +1,4 @@
-import type { Gap, Paper } from "./demo-data";
+import type { Evidence, Gap, GapReview, Paper } from "./research-models";
 
 export type ExperimentStatus = "planned" | "in-progress" | "complete";
 
@@ -15,7 +15,7 @@ export type Experiment = {
 
 export type WorkspaceExport = {
 	format: "regap-local-export";
-	version: 1;
+	version: 1 | 2;
 	exportedAt: string;
 	customPapers: Paper[];
 	customGaps: Gap[];
@@ -46,6 +46,69 @@ function hasUniqueIds(items: Array<{ id: string }>): boolean {
 	return new Set(items.map((item) => item.id)).size === items.length;
 }
 
+export function isUserPaper(paper: Pick<Paper, "id">): boolean {
+	return paper.id.startsWith("manual-") || paper.id.startsWith("imported-");
+}
+
+export function currentGapReview(gap: Gap): GapReview | undefined {
+	const latest = gap.reviews?.at(-1);
+	return latest &&
+		(!gap.updatedAt ||
+			Date.parse(latest.createdAt) >= Date.parse(gap.updatedAt))
+		? latest
+		: undefined;
+}
+
+export function gapReviewLabel(gap: Gap): string {
+	const review = currentGapReview(gap);
+	if (review?.decision === "reject") return "Rejected after review";
+	if (review?.decision === "revise") return "Revision required";
+	if (review?.decision === "retain") return "Retained for investigation";
+	return "Needs validation";
+}
+
+function isTimestamp(value: unknown): value is string {
+	return hasText(value, 50) && !Number.isNaN(Date.parse(value));
+}
+
+function isIdList(value: unknown): value is string[] {
+	return (
+		Array.isArray(value) &&
+		value.length <= 1000 &&
+		value.every((id) => hasText(id, 150)) &&
+		new Set(value).size === value.length
+	);
+}
+
+export function isEvidence(value: unknown): value is Evidence {
+	if (!isRecord(value)) return false;
+	return (
+		hasText(value.id, 150) &&
+		value.id.startsWith("evidence-") &&
+		["claim", "limitation", "method", "result"].includes(String(value.kind)) &&
+		hasText(value.quote, 5000) &&
+		hasText(value.location, 200) &&
+		hasOptionalText(value.note, 2000) &&
+		typeof value.note === "string" &&
+		typeof value.verified === "boolean" &&
+		isTimestamp(value.createdAt)
+	);
+}
+
+export function isGapReview(value: unknown): value is GapReview {
+	if (!isRecord(value)) return false;
+	return (
+		hasText(value.id, 150) &&
+		value.id.startsWith("review-") &&
+		["retain", "revise", "reject"].includes(String(value.decision)) &&
+		hasText(value.query, 300) &&
+		hasText(value.rationale, 3000) &&
+		isIdList(value.sourceIds) &&
+		value.sourceIds.length > 0 &&
+		isTimestamp(value.createdAt)
+	);
+}
+
 export function isHttpUrl(value: string): boolean {
 	try {
 		const url = new URL(value);
@@ -72,7 +135,7 @@ export function isPaper(value: unknown): value is Paper {
 	if (!isRecord(value)) return false;
 	return (
 		hasText(value.id, 150) &&
-		value.id.startsWith("manual-") &&
+		isUserPaper({ id: value.id }) &&
 		hasText(value.title, 300) &&
 		hasText(value.authors, 500) &&
 		typeof value.year === "number" &&
@@ -85,7 +148,18 @@ export function isPaper(value: unknown): value is Paper {
 		hasOptionalText(value.doi, 300) &&
 		hasOptionalText(value.url, 1200) &&
 		(value.url === undefined ||
-			(typeof value.url === "string" && isHttpUrl(value.url)))
+			(typeof value.url === "string" && isHttpUrl(value.url))) &&
+		(value.provenance === undefined ||
+			(isRecord(value.provenance) &&
+				value.provenance.provider === "OpenAlex" &&
+				typeof value.provenance.sourceId === "string" &&
+				/^https:\/\/openalex\.org\/W\d+$/.test(value.provenance.sourceId) &&
+				isTimestamp(value.provenance.retrievedAt))) &&
+		(value.evidence === undefined ||
+			(Array.isArray(value.evidence) &&
+				value.evidence.length <= 100 &&
+				value.evidence.every(isEvidence) &&
+				hasUniqueIds(value.evidence)))
 	);
 }
 
@@ -97,11 +171,19 @@ export function isGap(value: unknown): value is Gap {
 		hasText(value.title, 200) &&
 		hasText(value.description, 1500) &&
 		hasText(value.nextStep, 1000) &&
-		value.confidence === "Needs validation" &&
+		(value.confidence === "Needs validation" ||
+			value.confidence === "Evidence reviewed") &&
 		Array.isArray(value.sourceIds) &&
 		value.sourceIds.length <= 1000 &&
 		value.sourceIds.every((id: unknown) => hasText(id, 150)) &&
-		new Set(value.sourceIds).size === value.sourceIds.length
+		new Set(value.sourceIds).size === value.sourceIds.length &&
+		(value.evidenceIds === undefined || isIdList(value.evidenceIds)) &&
+		(value.reviews === undefined ||
+			(Array.isArray(value.reviews) &&
+				value.reviews.length <= 100 &&
+				value.reviews.every(isGapReview) &&
+				hasUniqueIds(value.reviews))) &&
+		(value.updatedAt === undefined || isTimestamp(value.updatedAt))
 	);
 }
 
@@ -171,14 +253,14 @@ export function parseWorkspaceExport(
 	if (
 		!isRecord(input) ||
 		input.format !== "regap-local-export" ||
-		input.version !== 1 ||
+		(input.version !== 1 && input.version !== 2) ||
 		!hasText(input.exportedAt, 50) ||
 		!isPaperList(input.customPapers) ||
 		!isGapList(input.customGaps) ||
 		!isSavedIdList(input.savedGapIds) ||
 		!isExperimentList(input.experiments)
 	) {
-		throw new Error("This is not a valid Re:Gap version 1 backup.");
+		throw new Error("This is not a valid Re:Gap version 1 or 2 backup.");
 	}
 
 	const paperIds = new Set([
@@ -202,6 +284,30 @@ export function parseWorkspaceExport(
 	}
 	if (input.savedGapIds.some((id) => !gapIds.has(id))) {
 		throw new Error("The backup references a missing shortlisted gap.");
+	}
+	const evidenceIds = input.customPapers.flatMap(
+		(paper) => paper.evidence ?? [],
+	);
+	if (!hasUniqueIds(evidenceIds))
+		throw new Error("The backup contains duplicate evidence IDs.");
+	for (const gap of input.customGaps) {
+		const linkedEvidence = new Set(
+			input.customPapers
+				.filter((paper) => gap.sourceIds.includes(paper.id))
+				.flatMap((paper) =>
+					(paper.evidence ?? []).map((evidence) => evidence.id),
+				),
+		);
+		if ((gap.evidenceIds ?? []).some((id) => !linkedEvidence.has(id)))
+			throw new Error(
+				"The backup contains a gap with missing or unrelated evidence.",
+			);
+		if (
+			(gap.reviews ?? []).some((review) =>
+				review.sourceIds.some((id) => !paperIds.has(id)),
+			)
+		)
+			throw new Error("The backup contains a review with a missing paper.");
 	}
 
 	return input as WorkspaceExport;

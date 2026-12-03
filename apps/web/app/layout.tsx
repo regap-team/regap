@@ -4,6 +4,7 @@ import "./globals.css";
 import "./workspace.css";
 import "./observatory.css";
 import "./atlas.css";
+import "./research.css";
 
 const geistSans = localFont({
 	src: "./fonts/GeistVF.woff",
