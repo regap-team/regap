@@ -12,9 +12,12 @@ import {
 	CircleHelp,
 	Command,
 	Download,
+	Eye,
+	EyeOff,
 	FileSearch,
 	FlaskConical,
 	FolderSearch,
+	GitCommitHorizontal,
 	Layers3,
 	Menu,
 	Moon,
@@ -32,10 +35,15 @@ import {
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { AddGapDialog } from "@/components/add-gap-dialog";
 import { AtlasOverview } from "@/components/atlas-overview";
+import { EvidenceCard } from "@/components/citation-badge";
 import { EvidencePanel } from "@/components/evidence-panel";
 import { ExperimentResults } from "@/components/experiment-results";
 import { GapReviewPanel } from "@/components/gap-review-panel";
 import { PaperSearchDialog } from "@/components/paper-search-dialog";
+import {
+	TraceabilityPipeline,
+	TraceStrip,
+} from "@/components/traceability-pipeline";
 import { useModalFocus } from "@/hooks/use-modal-focus";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { demoGaps, demoPapers, type Gap, type Paper } from "@/lib/demo-data";
@@ -47,6 +55,7 @@ import {
 	type ExperimentStatus,
 	gapReviewLabel,
 	isAppearance,
+	isBooleanSetting,
 	isEvidence,
 	isExperimentList,
 	isGap,
@@ -58,20 +67,23 @@ import {
 	isUserPaper,
 	paperSourceUrl,
 	parseWorkspaceExport,
+	selectVisibleSamples,
 	WORKSPACE_EXPORT_VERSION,
 	type WorkspaceExport,
 } from "@/lib/research-data";
 import type { Evidence, GapReview } from "@/lib/research-models";
 import { buildResearchReport } from "@/lib/research-report";
 import { findDuplicatePaper } from "@/lib/scholarly-search";
+import { buildTraceChains } from "@/lib/traceability";
 
-type View = "overview" | "library" | "gaps" | "experiments";
+type View = "overview" | "library" | "gaps" | "experiments" | "trace";
 type Inspection = { kind: "paper" | "gap"; id: string };
 const navigation = [
 	{ id: "overview", label: "Overview", icon: Layers3 },
 	{ id: "library", label: "Paper library", icon: BookOpen },
 	{ id: "gaps", label: "Gap explorer", icon: FolderSearch },
 	{ id: "experiments", label: "Experiments", icon: FlaskConical },
+	{ id: "trace", label: "Traceability", icon: GitCommitHorizontal },
 ] as const;
 
 const viewCopy: Record<
@@ -101,6 +113,12 @@ const viewCopy: Record<
 		title: "Turn questions into experiments.",
 		description:
 			"Document a falsifiable hypothesis, a baseline, and a measurable outcome for every proposed test.",
+	},
+	trace: {
+		eyebrow: "PROVENANCE / 04",
+		title: "Trace every claim to its source.",
+		description:
+			"Follow each candidate gap from the papers and quoted passages behind it to the experiments that test it.",
 	},
 };
 
@@ -256,6 +274,11 @@ export function ImmersiveWorkspace() {
 		"light",
 		isAppearance,
 	);
+	const [showSamples, setShowSamples] = usePersistentState<boolean>(
+		"regap:show-samples:v1",
+		false,
+		isBooleanSetting,
+	);
 	const [savedGapIds, setSavedGapIds, savedReady] = usePersistentState<
 		string[]
 	>("regap:saved-gaps:v1", [], isSavedIdList);
@@ -297,11 +320,40 @@ export function ImmersiveWorkspace() {
 		showExperimentForm,
 	);
 
-	const papers = useMemo(
+	// Every record, including hidden samples. Used for integrity checks so that
+	// hiding samples never changes what counts as a valid link.
+	const allPapers = useMemo(
 		() => [...customPapers, ...demoPapers],
 		[customPapers],
 	);
-	const gaps = useMemo(() => [...customGaps, ...demoGaps], [customGaps]);
+	const allGaps = useMemo(() => [...customGaps, ...demoGaps], [customGaps]);
+	// What the workspace shows. Hidden samples that user records still point at
+	// stay visible, so every saved link keeps resolving.
+	const visibleSamples = useMemo(
+		() =>
+			selectVisibleSamples({
+				showSamples,
+				samplePapers: demoPapers,
+				sampleGaps: demoGaps,
+				customGaps,
+				savedGapIds,
+				experiments,
+			}),
+		[showSamples, customGaps, savedGapIds, experiments],
+	);
+	const papers = useMemo(
+		() => [...customPapers, ...visibleSamples.papers],
+		[customPapers, visibleSamples],
+	);
+	const gaps = useMemo(
+		() => [...customGaps, ...visibleSamples.gaps],
+		[customGaps, visibleSamples],
+	);
+	const hiddenSampleCount =
+		demoPapers.length +
+		demoGaps.length -
+		visibleSamples.papers.length -
+		visibleSamples.gaps.length;
 	const normalizedQuery = query.trim().toLowerCase();
 	const filteredPapers = useMemo(() => {
 		return papers
@@ -342,6 +394,25 @@ export function ImmersiveWorkspace() {
 			? gaps.find((gap) => gap.id === inspection.id)
 			: undefined;
 	const shortlistedGaps = gaps.filter((gap) => savedGapIds.includes(gap.id));
+	const traceChains = useMemo(
+		() => buildTraceChains(papers, gaps, experiments),
+		[papers, gaps, experiments],
+	);
+	const filteredTraceChains = traceChains.filter((chain) =>
+		[
+			chain.gap.title,
+			chain.gap.description,
+			...chain.papers.map((paper) => `${paper.title} ${paper.authors}`),
+			...chain.evidence.map(({ evidence }) => evidence.quote),
+			...chain.experiments.map((experiment) => experiment.title),
+		]
+			.join(" ")
+			.toLowerCase()
+			.includes(normalizedQuery),
+	);
+	const selectedGapChain = selectedGap
+		? traceChains.find((chain) => chain.gap.id === selectedGap.id)
+		: undefined;
 	const dataReady = papersReady && gapsReady && savedReady && experimentsReady;
 
 	useEffect(() => {
@@ -398,6 +469,15 @@ export function ImmersiveWorkspace() {
 		setInspectorOpen(false);
 	}
 
+	function showExperiment(id: string) {
+		navigate("experiments");
+		window.requestAnimationFrame(() =>
+			document
+				.getElementById(`experiment-${id}`)
+				?.scrollIntoView({ behavior: "smooth", block: "center" }),
+		);
+	}
+
 	function viewShortlist() {
 		navigate("gaps");
 		setGapFilter("saved");
@@ -416,7 +496,7 @@ export function ImmersiveWorkspace() {
 	function toggleSavedGap(id: string) {
 		if (!dataReady) return;
 		if (
-			gaps.some(
+			allGaps.some(
 				(gap) => gap.id === id && currentGapReview(gap)?.decision === "reject",
 			)
 		) {
@@ -457,7 +537,7 @@ export function ImmersiveWorkspace() {
 	function importScholarlyPaper(paper: Paper): string {
 		if (!dataReady) return "The library is still loading. Please try again.";
 		if (!isPaperList([paper])) return "This paper could not be validated.";
-		if (findDuplicatePaper(paper, papers))
+		if (findDuplicatePaper(paper, allPapers))
 			return "This paper is already in your library.";
 		if (customPapers.length >= 1000)
 			return "Your library is full. Export your records before adding more.";
@@ -568,7 +648,7 @@ export function ImmersiveWorkspace() {
 	function startExperiment(id?: string) {
 		if (!dataReady) return;
 		if (
-			gaps.some(
+			allGaps.some(
 				(gap) => gap.id === id && currentGapReview(gap)?.decision === "reject",
 			)
 		) {
@@ -643,7 +723,7 @@ export function ImmersiveWorkspace() {
 		const paper = customPapers.find((item) => item.id === id);
 		if (!paper) return;
 		if (
-			gaps.some(
+			allGaps.some(
 				(gap) =>
 					gap.sourceIds.includes(id) ||
 					gap.reviews?.some((review) => review.sourceIds.includes(id)),
@@ -675,11 +755,11 @@ export function ImmersiveWorkspace() {
 			!experimentHypothesis.trim() ||
 			!experimentBaseline.trim() ||
 			!experimentMetric.trim() ||
-			!gaps.some((gap) => gap.id === experimentGapId)
+			!allGaps.some((gap) => gap.id === experimentGapId)
 		)
 			return;
 		if (
-			gaps.some(
+			allGaps.some(
 				(gap) =>
 					gap.id === experimentGapId &&
 					currentGapReview(gap)?.decision === "reject",
@@ -918,6 +998,22 @@ export function ImmersiveWorkspace() {
 							<Bookmark size={19} />
 							<span>Shortlisted gaps</span>
 							<small>{savedGapIds.length}</small>
+						</button>
+						<button
+							type="button"
+							className="sidebar-link"
+							aria-pressed={!showSamples}
+							title={
+								showSamples
+									? "Hide the built-in illustrative papers and gaps. Your own records are not changed."
+									: "Show the built-in illustrative papers and gaps again."
+							}
+							onClick={() => setShowSamples((previous) => !previous)}
+						>
+							{showSamples ? <EyeOff size={19} /> : <Eye size={19} />}
+							<span>
+								{showSamples ? "Hide sample data" : "Show sample data"}
+							</span>
 						</button>
 						<button
 							type="button"
@@ -1197,9 +1293,14 @@ export function ImmersiveWorkspace() {
 								</div>
 								{filteredPapers.length === 0 && <EmptySearch query={query} />}
 								<p className="collection-footnote">
-									<CircleHelp size={15} /> Illustrative papers are clearly
-									labeled. Imported metadata identifies its provider; source
-									passages still need your review.
+									<CircleHelp size={15} />{" "}
+									{showSamples
+										? "Illustrative papers are clearly labeled."
+										: hiddenSampleCount > 0
+											? "Sample data is hidden. Samples your own records still link to stay visible and labeled."
+											: "Sample data is hidden."}{" "}
+									Imported metadata identifies its provider; source passages
+									still need your review.
 								</p>
 							</>
 						)}
@@ -1281,12 +1382,25 @@ export function ImmersiveWorkspace() {
 							</>
 						)}
 
+						{view === "trace" &&
+							(filteredTraceChains.length === 0 && normalizedQuery ? (
+								<EmptySearch query={query} />
+							) : (
+								<TraceabilityPipeline
+									chains={filteredTraceChains}
+									onSelectPaper={inspectPaper}
+									onSelectGap={inspectGap}
+									onSelectExperiment={showExperiment}
+								/>
+							))}
+
 						{view === "experiments" && (
 							<>
 								<div className="collection-toolbar">
 									<div>
 										<span className="collection-count">
-											{filteredExperiments.length} experiment plans
+											{filteredExperiments.length} experiment{" "}
+											{filteredExperiments.length === 1 ? "plan" : "plans"}
 										</span>
 										<span className="collection-subtitle">
 											· saved locally in this browser
@@ -1321,6 +1435,7 @@ export function ImmersiveWorkspace() {
 										{filteredExperiments.map((experiment) => (
 											<article
 												key={experiment.id}
+												id={`experiment-${experiment.id}`}
 												className={`experiment-card ${experiment.results?.length ? "experiment-card--with-results" : ""}`}
 											>
 												<div className="experiment-card-head">
@@ -1363,7 +1478,7 @@ export function ImmersiveWorkspace() {
 													className="experiment-link"
 													onClick={() => inspectGap(experiment.gapId)}
 												>
-													{gaps.find((gap) => gap.id === experiment.gapId)
+													{allGaps.find((gap) => gap.id === experiment.gapId)
 														?.title ?? "Linked candidate gap"}{" "}
 													<ArrowUpRight size={14} />
 												</button>
@@ -1532,6 +1647,7 @@ export function ImmersiveWorkspace() {
 									<span />
 									{gapReviewLabel(selectedGap)}
 								</span>
+								{selectedGapChain && <TraceStrip chain={selectedGapChain} />}
 								<div className="inspector-divider" />
 								<h4>Research question</h4>
 								<p>{selectedGap.description}</p>
@@ -1542,7 +1658,7 @@ export function ImmersiveWorkspace() {
 								<h4>Linked sources</h4>
 								<div className="inspector-links">
 									{selectedGap.sourceIds.map((id) => {
-										const paper = papers.find((item) => item.id === id);
+										const paper = allPapers.find((item) => item.id === id);
 										return paper ? (
 											<button
 												key={id}
@@ -1555,7 +1671,7 @@ export function ImmersiveWorkspace() {
 										) : null;
 									})}
 								</div>
-								{papers
+								{allPapers
 									.filter((paper) => selectedGap.sourceIds.includes(paper.id))
 									.flatMap((paper) =>
 										(paper.evidence ?? [])
@@ -1563,16 +1679,12 @@ export function ImmersiveWorkspace() {
 												selectedGap.evidenceIds?.includes(evidence.id),
 											)
 											.map((evidence) => (
-												<article className="evidence-record" key={evidence.id}>
-													<strong>{paper.title}</strong>
-													<blockquote>{evidence.quote}</blockquote>
-													<p>
-														{evidence.location} ·{" "}
-														{evidence.verified
-															? "Checked against source"
-															: "Awaiting source check"}
-													</p>
-												</article>
+												<EvidenceCard
+													key={evidence.id}
+													paper={paper}
+													evidence={evidence}
+													showTitle
+												/>
 											)),
 									)}
 								{selectedGap.id.startsWith("gap-custom-") && (
@@ -1591,7 +1703,7 @@ export function ImmersiveWorkspace() {
 									<GapReviewPanel
 										key={selectedGap.id}
 										gap={selectedGap}
-										papers={papers}
+										papers={allPapers}
 										onSave={(review) => saveGapReview(selectedGap.id, review)}
 										onSearch={(query) =>
 											setPaperSearch({ query, autoSearch: true })
@@ -1654,7 +1766,7 @@ export function ImmersiveWorkspace() {
 			)}
 			{paperSearch && (
 				<PaperSearchDialog
-					papers={papers}
+					papers={allPapers}
 					initialQuery={paperSearch.query}
 					autoSearch={paperSearch.autoSearch}
 					onClose={() => setPaperSearch(null)}

@@ -49,8 +49,11 @@ async function run() {
 			.count(),
 		1,
 	);
-	// The atlas is rendered from real research records, not static mock data.
+	// A fresh workspace hides the illustrative samples: no records are shown.
 	assert.equal(await page.locator(".atlas-workspace").count(), 1);
+	assert.equal(await page.locator(".graph-node.atlas-node").count(), 0);
+	// Samples can be shown again on demand; the atlas then renders them.
+	await page.getByRole("button", { name: "Show sample data" }).click();
 	assert.equal(
 		(await page.locator(".graph-node.atlas-node").count()) >= 5,
 		true,
