@@ -15,6 +15,7 @@ import {
 	FileSearch,
 	FlaskConical,
 	FolderSearch,
+	GitCommitHorizontal,
 	Layers3,
 	Menu,
 	Moon,
@@ -32,9 +33,14 @@ import {
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { AddGapDialog } from "@/components/add-gap-dialog";
 import { AtlasOverview } from "@/components/atlas-overview";
+import { EvidenceCard } from "@/components/citation-badge";
 import { EvidencePanel } from "@/components/evidence-panel";
 import { GapReviewPanel } from "@/components/gap-review-panel";
 import { PaperSearchDialog } from "@/components/paper-search-dialog";
+import {
+	TraceabilityPipeline,
+	TraceStrip,
+} from "@/components/traceability-pipeline";
 import { useModalFocus } from "@/hooks/use-modal-focus";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { demoGaps, demoPapers, type Gap, type Paper } from "@/lib/demo-data";
@@ -61,14 +67,16 @@ import {
 import type { Evidence, GapReview } from "@/lib/research-models";
 import { buildResearchReport } from "@/lib/research-report";
 import { findDuplicatePaper } from "@/lib/scholarly-search";
+import { buildTraceChains } from "@/lib/traceability";
 
-type View = "overview" | "library" | "gaps" | "experiments";
+type View = "overview" | "library" | "gaps" | "experiments" | "trace";
 type Inspection = { kind: "paper" | "gap"; id: string };
 const navigation = [
 	{ id: "overview", label: "Overview", icon: Layers3 },
 	{ id: "library", label: "Paper library", icon: BookOpen },
 	{ id: "gaps", label: "Gap explorer", icon: FolderSearch },
 	{ id: "experiments", label: "Experiments", icon: FlaskConical },
+	{ id: "trace", label: "Traceability", icon: GitCommitHorizontal },
 ] as const;
 
 const viewCopy: Record<
@@ -98,6 +106,12 @@ const viewCopy: Record<
 		title: "Turn questions into experiments.",
 		description:
 			"Document a falsifiable hypothesis, a baseline, and a measurable outcome for every proposed test.",
+	},
+	trace: {
+		eyebrow: "PROVENANCE / 04",
+		title: "Trace every claim to its source.",
+		description:
+			"Follow each candidate gap from the papers and quoted passages behind it to the experiments that test it.",
 	},
 };
 
@@ -339,6 +353,25 @@ export function ImmersiveWorkspace() {
 			? gaps.find((gap) => gap.id === inspection.id)
 			: undefined;
 	const shortlistedGaps = gaps.filter((gap) => savedGapIds.includes(gap.id));
+	const traceChains = useMemo(
+		() => buildTraceChains(papers, gaps, experiments),
+		[papers, gaps, experiments],
+	);
+	const filteredTraceChains = traceChains.filter((chain) =>
+		[
+			chain.gap.title,
+			chain.gap.description,
+			...chain.papers.map((paper) => `${paper.title} ${paper.authors}`),
+			...chain.evidence.map(({ evidence }) => evidence.quote),
+			...chain.experiments.map((experiment) => experiment.title),
+		]
+			.join(" ")
+			.toLowerCase()
+			.includes(normalizedQuery),
+	);
+	const selectedGapChain = selectedGap
+		? traceChains.find((chain) => chain.gap.id === selectedGap.id)
+		: undefined;
 	const dataReady = papersReady && gapsReady && savedReady && experimentsReady;
 
 	useEffect(() => {
@@ -393,6 +426,15 @@ export function ImmersiveWorkspace() {
 		setGapFilter("all");
 		setMenuOpen(false);
 		setInspectorOpen(false);
+	}
+
+	function showExperiment(id: string) {
+		navigate("experiments");
+		window.requestAnimationFrame(() =>
+			document
+				.getElementById(`experiment-${id}`)
+				?.scrollIntoView({ behavior: "smooth", block: "center" }),
+		);
 	}
 
 	function viewShortlist() {
@@ -1233,6 +1275,18 @@ export function ImmersiveWorkspace() {
 							</>
 						)}
 
+						{view === "trace" &&
+							(filteredTraceChains.length === 0 && normalizedQuery ? (
+								<EmptySearch query={query} />
+							) : (
+								<TraceabilityPipeline
+									chains={filteredTraceChains}
+									onSelectPaper={inspectPaper}
+									onSelectGap={inspectGap}
+									onSelectExperiment={showExperiment}
+								/>
+							))}
+
 						{view === "experiments" && (
 							<>
 								<div className="collection-toolbar">
@@ -1271,7 +1325,11 @@ export function ImmersiveWorkspace() {
 								) : (
 									<div className="experiments-list">
 										{filteredExperiments.map((experiment) => (
-											<article key={experiment.id} className="experiment-card">
+											<article
+												key={experiment.id}
+												id={`experiment-${experiment.id}`}
+												className="experiment-card"
+											>
 												<div className="experiment-card-head">
 													<span className="experiment-icon">
 														<FlaskConical size={20} />
@@ -1475,6 +1533,7 @@ export function ImmersiveWorkspace() {
 									<span />
 									{gapReviewLabel(selectedGap)}
 								</span>
+								{selectedGapChain && <TraceStrip chain={selectedGapChain} />}
 								<div className="inspector-divider" />
 								<h4>Research question</h4>
 								<p>{selectedGap.description}</p>
@@ -1506,16 +1565,12 @@ export function ImmersiveWorkspace() {
 												selectedGap.evidenceIds?.includes(evidence.id),
 											)
 											.map((evidence) => (
-												<article className="evidence-record" key={evidence.id}>
-													<strong>{paper.title}</strong>
-													<blockquote>{evidence.quote}</blockquote>
-													<p>
-														{evidence.location} ·{" "}
-														{evidence.verified
-															? "Checked against source"
-															: "Awaiting source check"}
-													</p>
-												</article>
+												<EvidenceCard
+													key={evidence.id}
+													paper={paper}
+													evidence={evidence}
+													showTitle
+												/>
 											)),
 									)}
 								{selectedGap.id.startsWith("gap-custom-") && (
