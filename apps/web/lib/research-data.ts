@@ -289,6 +289,47 @@ export function isExperimentResult(value: unknown): value is ExperimentResult {
 	);
 }
 
+export type ResultsFileImport = {
+	results: ExperimentResult[];
+	/** Results whose id is already recorded on the experiment. */
+	skipped: number;
+};
+
+/**
+ * Parse a results file produced by an experiment script (for example
+ * `experiments/fgsm-gradcam`) for appending to one experiment. Accepts a bare
+ * `ExperimentResult[]` or `{ results: ExperimentResult[] }`.
+ */
+export function parseResultsFile(
+	input: unknown,
+	existing: ExperimentResult[] = [],
+): ResultsFileImport {
+	const list = Array.isArray(input)
+		? input
+		: isRecord(input) && Array.isArray(input.results)
+			? input.results
+			: null;
+	if (!list || list.length === 0)
+		throw new Error("This file does not contain any experiment results.");
+	if (list.length > MAX_RESULTS_PER_EXPERIMENT)
+		throw new Error(
+			`A results file can hold up to ${MAX_RESULTS_PER_EXPERIMENT} results.`,
+		);
+	const invalid = list.findIndex((item) => !isExperimentResult(item));
+	if (invalid !== -1)
+		throw new Error(`Result ${invalid + 1} in this file is not valid.`);
+	const results = list as ExperimentResult[];
+	if (!hasUniqueIds(results))
+		throw new Error("This file contains duplicate result IDs.");
+	const known = new Set(existing.map((result) => result.id));
+	const fresh = results.filter((result) => !known.has(result.id));
+	if (existing.length + fresh.length > MAX_RESULTS_PER_EXPERIMENT)
+		throw new Error(
+			`Each experiment holds up to ${MAX_RESULTS_PER_EXPERIMENT} results; ${MAX_RESULTS_PER_EXPERIMENT - existing.length} more fit here.`,
+		);
+	return { results: fresh, skipped: results.length - fresh.length };
+}
+
 export type ResultSummary = {
 	samples: number;
 	/** Share of samples whose predicted label changed under perturbation. */

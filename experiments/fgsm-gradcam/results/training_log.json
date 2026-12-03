@@ -1,0 +1,73 @@
+{
+  "seed": 0,
+  "epochs": 10,
+  "batch_size": 256,
+  "max_lr": 0.1,
+  "optimizer": "SGD(momentum=0.9, nesterov, wd=5e-4) + OneCycleLR",
+  "augmentation": "random crop (reflect pad 4) + horizontal flip",
+  "train_images": 50000,
+  "device": "cpu",
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 1.6053,
+      "test_accuracy": 0.3995,
+      "seconds": 754.0
+    },
+    {
+      "epoch": 2,
+      "train_loss": 1.1007,
+      "test_accuracy": 0.6654,
+      "seconds": 588.3
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.7823,
+      "test_accuracy": 0.6976,
+      "seconds": 592.4
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.6257,
+      "test_accuracy": 0.6493,
+      "seconds": 605.5
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.5304,
+      "test_accuracy": 0.7893,
+      "seconds": 587.8
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.4544,
+      "test_accuracy": 0.8036,
+      "seconds": 574.4
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.3945,
+      "test_accuracy": 0.8348,
+      "seconds": 601.2
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.3338,
+      "test_accuracy": 0.8762,
+      "seconds": 612.1
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.2659,
+      "test_accuracy": 0.8957,
+      "seconds": 562.2
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.2129,
+      "test_accuracy": 0.8994,
+      "seconds": 550.4
+    }
+  ],
+  "final_test_accuracy_full_10k": 0.8994
+}

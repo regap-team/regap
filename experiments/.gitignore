@@ -1,0 +1,5 @@
+# Downloaded datasets stay out of git; checkpoints and results are committed.
+data/
+__pycache__/
+# Model weights are large; share them outside git (see fgsm-gradcam/README.md).
+*.pt

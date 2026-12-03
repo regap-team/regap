@@ -1,7 +1,7 @@
 "use client";
 
-import { CheckCircle2, ImageOff, Plus, Trash2, X } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { CheckCircle2, FileUp, ImageOff, Plus, Trash2, X } from "lucide-react";
+import { type ChangeEvent, type FormEvent, useRef, useState } from "react";
 import { useModalFocus } from "@/hooks/use-modal-focus";
 import {
 	type ConditionOutcome,
@@ -9,6 +9,7 @@ import {
 	type ExperimentResult,
 	MAX_HEATMAP_DATA_URL_LENGTH,
 	MAX_RESULTS_PER_EXPERIMENT,
+	parseResultsFile,
 	predictionFlipped,
 	summarizeResults,
 } from "@/lib/research-data";
@@ -135,10 +136,15 @@ function ConditionFigure({
 export function ExperimentResults({
 	experiment,
 	onAddResult,
+	onImportResults,
 	onRemoveResult,
 }: {
 	experiment: Experiment;
 	onAddResult: (experimentId: string, result: ExperimentResult) => boolean;
+	onImportResults: (
+		experimentId: string,
+		results: ExperimentResult[],
+	) => boolean;
 	onRemoveResult: (experimentId: string, resultId: string) => void;
 }) {
 	const results = experiment.results ?? [];
@@ -148,6 +154,47 @@ export function ExperimentResults({
 		results.find((result) => result.id === selectedId) ?? results[0];
 	const summary = summarizeResults(results);
 	const full = results.length >= MAX_RESULTS_PER_EXPERIMENT;
+	const fileInputRef = useRef<HTMLInputElement>(null);
+	const [importStatus, setImportStatus] = useState<{
+		kind: "ok" | "error";
+		text: string;
+	} | null>(null);
+
+	async function importResultsFile(event: ChangeEvent<HTMLInputElement>) {
+		const file = event.target.files?.[0];
+		event.target.value = "";
+		if (!file) return;
+		try {
+			if (file.size > 20_000_000) throw new Error("This file is too large.");
+			const parsed = parseResultsFile(JSON.parse(await file.text()), results);
+			if (parsed.results.length === 0) {
+				setImportStatus({
+					kind: "ok",
+					text: `All ${parsed.skipped} results in ${file.name} are already recorded.`,
+				});
+				return;
+			}
+			if (!onImportResults(experiment.id, parsed.results))
+				throw new Error(
+					"These results do not fit in this browser's storage. Remove some results or use smaller heatmaps.",
+				);
+			setSelectedId(parsed.results[0]?.id ?? null);
+			setImportStatus({
+				kind: "ok",
+				text: `Imported ${parsed.results.length} result${parsed.results.length === 1 ? "" : "s"} from ${file.name}${parsed.skipped ? ` (${parsed.skipped} already recorded)` : ""}.`,
+			});
+		} catch (error) {
+			setImportStatus({
+				kind: "error",
+				text:
+					error instanceof SyntaxError
+						? "This file is not valid JSON."
+						: error instanceof Error
+							? error.message
+							: "This file could not be imported.",
+			});
+		}
+	}
 
 	return (
 		<section
@@ -172,7 +219,37 @@ export function ExperimentResults({
 				>
 					<Plus size={15} /> Record result
 				</button>
+				<button
+					type="button"
+					className="ghost-button result-add"
+					onClick={() => fileInputRef.current?.click()}
+					disabled={full}
+					title="Append results exported by an experiment script (JSON)"
+				>
+					<FileUp size={15} /> Import results
+				</button>
+				<input
+					ref={fileInputRef}
+					type="file"
+					accept="application/json,.json"
+					className="sr-only"
+					tabIndex={-1}
+					aria-label="Results file to import"
+					onChange={importResultsFile}
+				/>
 			</div>
+			{importStatus && (
+				<p
+					className={
+						importStatus.kind === "error"
+							? "research-error"
+							: "result-import-status"
+					}
+					role={importStatus.kind === "error" ? "alert" : "status"}
+				>
+					{importStatus.text}
+				</p>
+			)}
 
 			{!selected ? (
 				<p className="result-empty">
