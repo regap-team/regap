@@ -4,7 +4,7 @@
 
 Re:Gap helps researchers organize literature, inspect limitations, explore candidate research gaps, and translate research questions into concrete experiment plans. Its interactive perspective graph displays links between papers and gap candidates.
 
-> **Scope:** Re:Gap supports real scholarly search/import and a human-reviewed evidence workflow. Bundled examples are fictional and labeled. Metadata retrieval does not verify scientific claims; source passages and gap decisions need human review. Records stay in this browser unless exported. There is no automatic PDF/AI analysis, authentication, or shared database yet.
+> **Scope:** Re:Gap supports real scholarly search/import and a human-reviewed evidence workflow. Bundled examples are fictional, labeled and hidden by default (use **Show sample data** to bring them back). Metadata retrieval does not verify scientific claims; source passages and gap decisions need human review. Records stay in this browser unless exported. There is no automatic PDF/AI analysis, authentication, or shared database yet.
 
 ## What works
 
@@ -16,6 +16,7 @@ Re:Gap helps researchers organize literature, inspect limitations, explore candi
 - **Research notebook:** Export real paper records, passages, gap review history and linked experiment plans as Markdown using **Export research notebook**. Fictional seed records are excluded.
 - **Gap explorer:** Create your own candidate research questions, link them to papers, inspect evidence, shortlist ideas, delete your own candidates, and create experiments from them. Custom gaps are saved locally. The graph prioritizes papers linked to the visible gaps.
 - **Experiment planning:** Save hypotheses, baselines, and success metrics; track status as planned, in progress, or completed; delete plans.
+- **Result comparison:** On any experiment, **Record result** logs one sample's original vs. adversarially perturbed outcome (attack, ε, predicted label, confidence, an optional Grad-CAM heatmap image and an optional heatmap similarity score). Results appear in a side-by-side panel with per-experiment totals: how often the prediction changed, mean confidence shift and mean similarity. Heatmaps are downscaled to 256 px in the browser so they fit in local storage.
 - **Usability:** Dark/light theme, responsive navigation, keyboard search (**⌘/Ctrl + K** or **/**), draggable graph with keyboard rotation (arrow keys while a graph control is focused), reduced-motion support, and validated JSON export/import of locally stored user data.
 
 All interactive state is stored in browser `localStorage` (per browser/device). It is **not synchronized** across teammates or sessions on different devices. Exported JSON can be re-imported using **Import backup**. Import validates the version and linked records, then asks for confirmation before replacing local workspace content. It includes custom papers, custom candidate gaps, shortlists, and experiment plans.
@@ -33,7 +34,7 @@ The graph uses native WebGL with a fallback, displaying up to **16 gaps, 28 pape
 6. **Plan an experiment** with a hypothesis, baseline and metric. Plans do not imply experiments were conducted.
 7. Export a **research notebook** for inspection and **workspace JSON** for restoration.
 
-Workspace exports now use version 2, including provenance, evidence and reviews. Version 1 backups remain accepted. Existing browser storage keys are retained so manual entries survive the upgrade. Imports check references to papers and passages. Deletion guards preserve evidence linked to candidates and papers used in review history.
+Workspace exports now use version 3, which adds experiment results (with heatmaps embedded as data URLs). Version 1 and 2 backups remain accepted. Existing browser storage keys are retained so manual entries survive the upgrade. Imports check references to papers and passages. Deletion guards preserve evidence linked to candidates and papers used in review history.
 
 ### Scholarly API configuration
 
@@ -68,6 +69,16 @@ Run the data regression tests directly with:
 ```bash
 pnpm test:unit
 ```
+
+## Deploy on your own domain
+
+The app has no hardcoded hostnames.
+
+1. Import the repository in [Vercel](https://vercel.com/new) and set **Root Directory** to `apps/web` (framework: Next.js; pnpm and Turbo are detected).
+2. Optionally add `OPENALEX_API_KEY` as a server environment variable, then deploy.
+3. For a custom domain, add it under **Project → Settings → Domains**, create the DNS records Vercel shows, set `NEXT_PUBLIC_SITE_URL=https://your-domain` and redeploy.
+
+Any Node.js 24 host also works: `pnpm install --frozen-lockfile && pnpm exec turbo run build --filter=web && pnpm --filter web start`. Security headers are set in `apps/web/next.config.js`. Records stay in each visitor's browser, so a deployment stores no research data on the server.
 
 ## Repository structure
 
