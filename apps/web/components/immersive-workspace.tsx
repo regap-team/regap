@@ -1382,7 +1382,8 @@ export function ImmersiveWorkspace() {
 								<div className="collection-toolbar">
 									<div>
 										<span className="collection-count">
-											{filteredExperiments.length} experiment plans
+											{filteredExperiments.length} experiment{" "}
+											{filteredExperiments.length === 1 ? "plan" : "plans"}
 										</span>
 										<span className="collection-subtitle">
 											· saved locally in this browser
