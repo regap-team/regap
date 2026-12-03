@@ -333,3 +333,47 @@ export function parseWorkspaceExport(
 
 	return input as WorkspaceExport;
 }
+
+export function isBooleanSetting(value: unknown): value is boolean {
+	return typeof value === "boolean";
+}
+
+/**
+ * Chooses which built-in sample records stay visible.
+ *
+ * With samples shown, every sample is visible. With samples hidden, a sample
+ * stays visible only while the user's own records still point at it (a gap's
+ * source papers or review sources, a shortlisted gap, or an experiment's gap),
+ * so hiding samples never leaves a saved link dangling. Nothing is deleted:
+ * turning samples back on restores every record.
+ */
+export function selectVisibleSamples<
+	P extends { id: string },
+	G extends Gap,
+>(options: {
+	showSamples: boolean;
+	samplePapers: P[];
+	sampleGaps: G[];
+	customGaps: Gap[];
+	savedGapIds: string[];
+	experiments: Array<Pick<Experiment, "gapId">>;
+}): { papers: P[]; gaps: G[] } {
+	const { showSamples, samplePapers, sampleGaps } = options;
+	if (showSamples) return { papers: samplePapers, gaps: sampleGaps };
+
+	const keptGapIds = new Set([
+		...options.savedGapIds,
+		...options.experiments.map((experiment) => experiment.gapId),
+	]);
+	const gaps = sampleGaps.filter((gap) => keptGapIds.has(gap.id));
+
+	const keptPaperIds = new Set<string>();
+	for (const gap of [...options.customGaps, ...gaps]) {
+		for (const id of gap.sourceIds) keptPaperIds.add(id);
+		for (const review of gap.reviews ?? [])
+			for (const id of review.sourceIds) keptPaperIds.add(id);
+	}
+	const papers = samplePapers.filter((paper) => keptPaperIds.has(paper.id));
+
+	return { papers, gaps };
+}

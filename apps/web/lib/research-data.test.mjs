@@ -4,6 +4,7 @@ import test from "node:test";
 import {
 	doiUrl,
 	isAppearance,
+	isBooleanSetting,
 	isExperimentList,
 	isGapList,
 	isHttpUrl,
@@ -11,6 +12,7 @@ import {
 	isSavedIdList,
 	paperSourceUrl,
 	parseWorkspaceExport,
+	selectVisibleSamples,
 } from "./research-data.ts";
 
 const paper = {
@@ -215,4 +217,73 @@ test("Crossref imports and their provenance survive backup validation", () => {
 		{ ...imported.provenance, retrievedAt: "not a date" },
 	])
 		assert.equal(isPaperList([{ ...imported, provenance }]), false);
+});
+
+test("sample visibility keeps every sample when samples are shown", () => {
+	const samplePapers = [{ id: "paper-1" }, { id: "paper-2" }];
+	const sampleGaps = [{ id: "gap-1", sourceIds: ["paper-1"] }];
+	const visible = selectVisibleSamples({
+		showSamples: true,
+		samplePapers,
+		sampleGaps,
+		customGaps: [],
+		savedGapIds: [],
+		experiments: [],
+	});
+	assert.deepEqual(visible, { papers: samplePapers, gaps: sampleGaps });
+});
+
+test("hiding samples removes unreferenced samples only", () => {
+	const samplePapers = [
+		{ id: "paper-1" },
+		{ id: "paper-2" },
+		{ id: "paper-3" },
+		{ id: "paper-4" },
+		{ id: "paper-5" },
+	];
+	const sampleGaps = [
+		{ id: "gap-1", sourceIds: ["paper-1"] },
+		{ id: "gap-2", sourceIds: ["paper-2"] },
+		{ id: "gap-3", sourceIds: ["paper-5"] },
+		{ id: "gap-4", sourceIds: ["paper-5"] },
+	];
+	const visible = selectVisibleSamples({
+		showSamples: false,
+		samplePapers,
+		sampleGaps,
+		customGaps: [
+			{
+				id: "gap-custom-a",
+				sourceIds: ["manual-x", "paper-3"],
+				reviews: [{ sourceIds: ["paper-4"] }],
+			},
+		],
+		savedGapIds: ["gap-1"],
+		experiments: [{ gapId: "gap-2" }],
+	});
+	assert.deepEqual(
+		visible.gaps.map((gap) => gap.id),
+		["gap-1", "gap-2"],
+	);
+	assert.deepEqual(
+		visible.papers.map((paper) => paper.id),
+		["paper-1", "paper-2", "paper-3", "paper-4"],
+	);
+});
+
+test("hiding samples with no references leaves no sample records", () => {
+	const visible = selectVisibleSamples({
+		showSamples: false,
+		samplePapers: [{ id: "paper-1" }],
+		sampleGaps: [{ id: "gap-1", sourceIds: ["paper-1"] }],
+		customGaps: [],
+		savedGapIds: [],
+		experiments: [],
+	});
+	assert.deepEqual(visible, { papers: [], gaps: [] });
+});
+
+test("boolean settings validate strictly", () => {
+	assert.equal(isBooleanSetting(false), true);
+	assert.equal(isBooleanSetting("false"), false);
 });
