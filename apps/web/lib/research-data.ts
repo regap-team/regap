@@ -11,11 +11,43 @@ export type Experiment = {
 	metric: string;
 	status: ExperimentStatus;
 	createdAt: string;
+	/** Recorded outcomes for clean vs. adversarially perturbed inputs (export v3+). */
+	results?: ExperimentResult[];
 };
+
+/** What the model produced for one input condition (clean or perturbed). */
+export type ConditionOutcome = {
+	predictedLabel: string;
+	/** Softmax probability of the predicted class, 0–1. */
+	confidence: number;
+	/** Grad-CAM overlay as a downscaled PNG/JPEG/WebP data URL. */
+	heatmap?: string;
+};
+
+export type ExperimentResult = {
+	id: string;
+	/** e.g. "CIFAR-10 test #1042". */
+	sampleId: string;
+	trueLabel: string;
+	/** Perturbation method, e.g. "FGSM". */
+	attack: string;
+	/** L∞ budget, stored in pixel units on the 0–1 scale (8/255 ≈ 0.0314). */
+	epsilon: number;
+	original: ConditionOutcome;
+	perturbed: ConditionOutcome;
+	/** Optional explanation-stability score between the two heatmaps. */
+	similarity?: { metric: string; value: number };
+	notes: string;
+	recordedAt: string;
+};
+
+export const WORKSPACE_EXPORT_VERSION = 3;
+export const MAX_RESULTS_PER_EXPERIMENT = 50;
+export const MAX_HEATMAP_DATA_URL_LENGTH = 400_000;
 
 export type WorkspaceExport = {
 	format: "regap-local-export";
-	version: 1 | 2;
+	version: 1 | 2 | 3;
 	exportedAt: string;
 	customPapers: Paper[];
 	customGaps: Gap[];
@@ -208,6 +240,109 @@ export function isGap(value: unknown): value is Gap {
 	);
 }
 
+function isHeatmapDataUrl(value: unknown): value is string {
+	return (
+		typeof value === "string" &&
+		value.length <= MAX_HEATMAP_DATA_URL_LENGTH &&
+		/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(value)
+	);
+}
+
+function isUnitInterval(value: unknown): value is number {
+	return (
+		typeof value === "number" &&
+		Number.isFinite(value) &&
+		value >= 0 &&
+		value <= 1
+	);
+}
+
+export function isConditionOutcome(value: unknown): value is ConditionOutcome {
+	if (!isRecord(value)) return false;
+	return (
+		hasText(value.predictedLabel, 120) &&
+		isUnitInterval(value.confidence) &&
+		(value.heatmap === undefined || isHeatmapDataUrl(value.heatmap))
+	);
+}
+
+export function isExperimentResult(value: unknown): value is ExperimentResult {
+	if (!isRecord(value)) return false;
+	return (
+		hasText(value.id, 150) &&
+		value.id.startsWith("result-") &&
+		hasText(value.sampleId, 200) &&
+		hasText(value.trueLabel, 120) &&
+		hasText(value.attack, 80) &&
+		isUnitInterval(value.epsilon) &&
+		isConditionOutcome(value.original) &&
+		isConditionOutcome(value.perturbed) &&
+		(value.similarity === undefined ||
+			(isRecord(value.similarity) &&
+				hasText(value.similarity.metric, 80) &&
+				typeof value.similarity.value === "number" &&
+				Number.isFinite(value.similarity.value) &&
+				Math.abs(value.similarity.value) <= 1_000_000)) &&
+		typeof value.notes === "string" &&
+		value.notes.length <= 3000 &&
+		isTimestamp(value.recordedAt)
+	);
+}
+
+export type ResultSummary = {
+	samples: number;
+	/** Share of samples whose predicted label changed under perturbation. */
+	flipRate: number;
+	/** Mean (perturbed − original) confidence, in probability units. */
+	meanConfidenceShift: number;
+	/** Mean similarity score where recorded, with the metric name if all agree. */
+	meanSimilarity: number | null;
+	similarityMetric: string | null;
+};
+
+export function predictionFlipped(result: ExperimentResult): boolean {
+	return (
+		result.original.predictedLabel.trim().toLowerCase() !==
+		result.perturbed.predictedLabel.trim().toLowerCase()
+	);
+}
+
+export function summarizeResults(results: ExperimentResult[]): ResultSummary {
+	const samples = results.length;
+	if (samples === 0)
+		return {
+			samples,
+			flipRate: 0,
+			meanConfidenceShift: 0,
+			meanSimilarity: null,
+			similarityMetric: null,
+		};
+	const scored = results.filter((result) => result.similarity);
+	const metrics = new Set(
+		scored.map((result) => result.similarity?.metric.trim().toLowerCase()),
+	);
+	const sameMetric = scored.length > 0 && metrics.size === 1;
+	return {
+		samples,
+		flipRate: results.filter(predictionFlipped).length / samples,
+		meanConfidenceShift:
+			results.reduce(
+				(sum, result) =>
+					sum + result.perturbed.confidence - result.original.confidence,
+				0,
+			) / samples,
+		meanSimilarity: sameMetric
+			? scored.reduce(
+					(sum, result) => sum + (result.similarity?.value ?? 0),
+					0,
+				) / scored.length
+			: null,
+		similarityMetric: sameMetric
+			? (scored[0]?.similarity?.metric ?? null)
+			: null,
+	};
+}
+
 export function isExperiment(value: unknown): value is Experiment {
 	if (!isRecord(value)) return false;
 	return (
@@ -222,7 +357,12 @@ export function isExperiment(value: unknown): value is Experiment {
 			value.status === "in-progress" ||
 			value.status === "complete") &&
 		hasText(value.createdAt, 50) &&
-		!Number.isNaN(Date.parse(value.createdAt))
+		!Number.isNaN(Date.parse(value.createdAt)) &&
+		(value.results === undefined ||
+			(Array.isArray(value.results) &&
+				value.results.length <= MAX_RESULTS_PER_EXPERIMENT &&
+				value.results.every(isExperimentResult) &&
+				hasUniqueIds(value.results)))
 	);
 }
 
@@ -274,14 +414,14 @@ export function parseWorkspaceExport(
 	if (
 		!isRecord(input) ||
 		input.format !== "regap-local-export" ||
-		(input.version !== 1 && input.version !== 2) ||
+		(input.version !== 1 && input.version !== 2 && input.version !== 3) ||
 		!hasText(input.exportedAt, 50) ||
 		!isPaperList(input.customPapers) ||
 		!isGapList(input.customGaps) ||
 		!isSavedIdList(input.savedGapIds) ||
 		!isExperimentList(input.experiments)
 	) {
-		throw new Error("This is not a valid Re:Gap version 1 or 2 backup.");
+		throw new Error("This is not a valid Re:Gap version 1, 2 or 3 backup.");
 	}
 
 	const paperIds = new Set([

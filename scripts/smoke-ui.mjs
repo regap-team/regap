@@ -272,13 +272,54 @@ async function run() {
 			.count(),
 		1,
 	);
+	// Record an original vs. perturbed result and compare it side by side.
+	const plan = page
+		.locator(".experiment-card")
+		.filter({ hasText: "Smoke-tested experiment" });
+	await plan.getByRole("button", { name: "Record result" }).click();
+	const resultDialog = page.getByRole("dialog", {
+		name: "Record experiment result",
+	});
+	await resultDialog.getByLabel("Sample ID").fill("CIFAR-10 test #1042");
+	await resultDialog.getByLabel("True label").fill("cat");
+	const heatmap = {
+		name: "gradcam.png",
+		mimeType: "image/png",
+		buffer: Buffer.from(
+			"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+			"base64",
+		),
+	};
+	for (const [name, label, confidence] of [
+		["Original input", "cat", "92.4"],
+		["Perturbed input", "dog", "71"],
+	]) {
+		const group = resultDialog.getByRole("group", { name });
+		await group.getByLabel("Predicted label").fill(label);
+		await group.getByLabel("Confidence (%)").fill(confidence);
+		await group.getByLabel(/Grad-CAM heatmap/).setInputFiles(heatmap);
+		await group.getByRole("img").waitFor();
+	}
+	await resultDialog
+		.getByLabel("Heatmap similarity metric (optional)")
+		.fill("SSIM");
+	await resultDialog.getByLabel("Similarity value").fill("0.84");
+	await resultDialog.getByRole("button", { name: "Save result" }).click();
+	await plan.getByText("Prediction changed: cat → dog").waitFor();
+	assert.equal(await plan.locator(".result-heatmap img").count(), 2);
+	assert.equal(await plan.getByText("(b) FGSM, ε = 8/255").count(), 1);
+	await plan.screenshot({
+		path: `${screenshotDir}/05-experiment-comparison.png`,
+		animations: "disabled",
+	});
+
 	const downloadPromise = page.waitForEvent("download");
 	await page.getByRole("button", { name: "Export workspace" }).click();
 	const download = await downloadPromise;
 	const destination = "/tmp/regap-workspace-smoke.json";
 	await download.saveAs(destination);
 	const exportData = JSON.parse(await readFile(destination, "utf8"));
-	assert.equal(exportData.version, 2);
+	assert.equal(exportData.version, 3);
 	assert.equal(exportData.customPapers.length, 2);
 	assert.equal(
 		exportData.customPapers.reduce(
@@ -291,6 +332,11 @@ async function run() {
 	assert.equal(exportData.customGaps[0].evidenceIds.length, 1);
 	assert.equal(exportData.customGaps[0].reviews.length, 1);
 	assert.equal(exportData.experiments.length, 1);
+	assert.equal(exportData.experiments[0].results.length, 1);
+	assert.match(
+		exportData.experiments[0].results[0].perturbed.heatmap,
+		/^data:image\//,
+	);
 
 	// Browser-side JSON import must restore all linked records.
 	page.once("dialog", (dialog) => dialog.accept());
@@ -307,6 +353,10 @@ async function run() {
 		await page
 			.getByRole("heading", { name: "Smoke-tested experiment" })
 			.count(),
+		1,
+	);
+	assert.equal(
+		await page.getByText("Prediction changed: cat → dog").count(),
 		1,
 	);
 	assert.deepEqual(errors, []);

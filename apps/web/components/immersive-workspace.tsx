@@ -33,6 +33,7 @@ import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { AddGapDialog } from "@/components/add-gap-dialog";
 import { AtlasOverview } from "@/components/atlas-overview";
 import { EvidencePanel } from "@/components/evidence-panel";
+import { ExperimentResults } from "@/components/experiment-results";
 import { GapReviewPanel } from "@/components/gap-review-panel";
 import { PaperSearchDialog } from "@/components/paper-search-dialog";
 import { useModalFocus } from "@/hooks/use-modal-focus";
@@ -42,6 +43,7 @@ import {
 	currentGapReview,
 	doiUrl,
 	type Experiment,
+	type ExperimentResult,
 	type ExperimentStatus,
 	gapReviewLabel,
 	isAppearance,
@@ -56,6 +58,7 @@ import {
 	isUserPaper,
 	paperSourceUrl,
 	parseWorkspaceExport,
+	WORKSPACE_EXPORT_VERSION,
 	type WorkspaceExport,
 } from "@/lib/research-data";
 import type { Evidence, GapReview } from "@/lib/research-models";
@@ -706,6 +709,34 @@ export function ImmersiveWorkspace() {
 		);
 	}
 
+	/** Returns false when the result would push saved experiments past a safe localStorage size. */
+	function addExperimentResult(experimentId: string, result: ExperimentResult) {
+		const next = experiments.map((experiment) =>
+			experiment.id === experimentId
+				? { ...experiment, results: [...(experiment.results ?? []), result] }
+				: experiment,
+		);
+		// localStorage commonly allows ~5M UTF-16 characters per origin, shared by all keys.
+		if (JSON.stringify(next).length > 3_500_000) return false;
+		setExperiments(next);
+		return true;
+	}
+
+	function removeExperimentResult(experimentId: string, resultId: string) {
+		setExperiments((previous) =>
+			previous.map((experiment) =>
+				experiment.id === experimentId
+					? {
+							...experiment,
+							results: (experiment.results ?? []).filter(
+								(result) => result.id !== resultId,
+							),
+						}
+					: experiment,
+			),
+		);
+	}
+
 	function removeExperiment(id: string) {
 		if (!window.confirm("Delete this experiment plan?")) return;
 		setExperiments((previous) =>
@@ -717,7 +748,7 @@ export function ImmersiveWorkspace() {
 		if (!dataReady) return;
 		const data: WorkspaceExport = {
 			format: "regap-local-export",
-			version: 2,
+			version: WORKSPACE_EXPORT_VERSION,
 			exportedAt: new Date().toISOString(),
 			customPapers,
 			customGaps,
@@ -739,7 +770,7 @@ export function ImmersiveWorkspace() {
 		if (!dataReady) return;
 		const report = buildResearchReport({
 			format: "regap-local-export",
-			version: 2,
+			version: WORKSPACE_EXPORT_VERSION,
 			exportedAt: new Date().toISOString(),
 			customPapers,
 			customGaps,
@@ -1271,7 +1302,10 @@ export function ImmersiveWorkspace() {
 								) : (
 									<div className="experiments-list">
 										{filteredExperiments.map((experiment) => (
-											<article key={experiment.id} className="experiment-card">
+											<article
+												key={experiment.id}
+												className={`experiment-card ${experiment.results?.length ? "experiment-card--with-results" : ""}`}
+											>
 												<div className="experiment-card-head">
 													<span className="experiment-icon">
 														<FlaskConical size={20} />
@@ -1330,6 +1364,11 @@ export function ImmersiveWorkspace() {
 														<p>{experiment.metric}</p>
 													</div>
 												</div>
+												<ExperimentResults
+													experiment={experiment}
+													onAddResult={addExperimentResult}
+													onRemoveResult={removeExperimentResult}
+												/>
 											</article>
 										))}
 									</div>
