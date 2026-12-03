@@ -1,8 +1,14 @@
 import {
 	gapReviewLabel,
 	paperSourceUrl,
+	predictionFlipped,
+	summarizeResults,
 	type WorkspaceExport,
 } from "./research-data.ts";
+
+const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
+const epsilonLabel = (value: number) =>
+	`${value.toFixed(4)} (≈ ${Math.round(value * 255)}/255)`;
 
 /** A factual notebook export of recorded work, without generating research claims. */
 export function buildResearchReport(workspace: WorkspaceExport): string {
@@ -91,6 +97,32 @@ export function buildResearchReport(workspace: WorkspaceExport): string {
 			`Metric: ${experiment.metric}`,
 			"",
 		);
+		const results = experiment.results ?? [];
+		if (results.length === 0) continue;
+		const summary = summarizeResults(results);
+		lines.push(
+			"#### Recorded results: original vs. perturbed",
+			"",
+			`Samples: ${summary.samples} · Prediction changed: ${percent(summary.flipRate)} · Mean confidence shift: ${(summary.meanConfidenceShift * 100).toFixed(1)} pts${summary.meanSimilarity !== null ? ` · Mean ${summary.similarityMetric}: ${summary.meanSimilarity.toFixed(3)}` : ""}`,
+			"",
+			"| Sample | True label | Attack (ε) | Original prediction | Perturbed prediction | Changed | Heatmap similarity |",
+			"| --- | --- | --- | --- | --- | --- | --- |",
+		);
+		const cell = (text: string) =>
+			text.replaceAll("|", "\\|").replaceAll("\n", " ");
+		for (const result of results)
+			lines.push(
+				`| ${cell(result.sampleId)} | ${cell(result.trueLabel)} | ${cell(result.attack)} (${epsilonLabel(result.epsilon)}) | ${cell(result.original.predictedLabel)} (${percent(result.original.confidence)}) | ${cell(result.perturbed.predictedLabel)} (${percent(result.perturbed.confidence)}) | ${predictionFlipped(result) ? "Yes" : "No"} | ${result.similarity ? `${cell(result.similarity.metric)} ${result.similarity.value}` : "Not recorded"} |`,
+			);
+		lines.push(
+			"",
+			"Grad-CAM heatmaps are stored in the workspace JSON export, not in this notebook.",
+			"",
+		);
+		for (const result of results)
+			if (result.notes.trim())
+				lines.push(`- ${result.sampleId}: ${result.notes.trim()}`);
+		if (results.some((result) => result.notes.trim())) lines.push("");
 	}
 	return `${lines.join("\n")}\n`;
 }
