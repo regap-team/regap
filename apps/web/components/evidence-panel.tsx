@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useState } from "react";
+import { EvidenceCard } from "@/components/citation-badge";
 import type { Evidence, Paper } from "@/lib/research-models";
 
 export function EvidencePanel({
@@ -44,22 +45,20 @@ export function EvidencePanel({
 				assessment, not an automatic fact check.
 			</p>
 			{(paper.evidence ?? []).map((item) => (
-				<article className="evidence-record" key={item.id}>
-					<strong>
-						{item.kind} ·{" "}
-						{item.verified ? "Checked against source" : "Awaiting source check"}
-					</strong>
-					<blockquote>{item.quote}</blockquote>
-					<p className="evidence-location">{item.location}</p>
-					{item.note && <p>{item.note}</p>}
-					<button
-						type="button"
-						className="text-action"
-						onClick={() => onRemove(item.id)}
-					>
-						Remove evidence
-					</button>
-				</article>
+				<EvidenceCard
+					key={item.id}
+					paper={paper}
+					evidence={item}
+					actions={
+						<button
+							type="button"
+							className="text-action"
+							onClick={() => onRemove(item.id)}
+						>
+							Remove evidence
+						</button>
+					}
+				/>
 			))}
 			{!paper.evidence?.length && <p>No source passages recorded yet.</p>}
 			{(paper.evidence?.length ?? 0) < 100 && (
