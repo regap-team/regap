@@ -9,9 +9,15 @@ export async function GET(request: Request) {
 		);
 	}
 	try {
+		const papers = await searchScholarlyPapers(query);
 		return Response.json({
-			papers: await searchScholarlyPapers(query),
-			provider: "OpenAlex",
+			papers,
+			provider:
+				[
+					...new Set(
+						papers.map((paper) => paper.provenance?.provider).filter(Boolean),
+					),
+				].join(", ") || "Scholarly sources",
 		});
 	} catch (error) {
 		const message =

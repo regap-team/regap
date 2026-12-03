@@ -131,6 +131,32 @@ export function paperSourceUrl(paper: Paper): string | null {
 	return paper.doi ? doiUrl(paper.doi) : null;
 }
 
+function isPaperProvenance(value: unknown): boolean {
+	if (
+		!isRecord(value) ||
+		!hasText(value.sourceId, 1200) ||
+		!isTimestamp(value.retrievedAt)
+	)
+		return false;
+	if (value.provider === "OpenAlex")
+		return /^https:\/\/openalex\.org\/W\d+$/.test(value.sourceId);
+	if (
+		value.provider === "Crossref" &&
+		value.sourceId.startsWith("https://doi.org/")
+	) {
+		try {
+			return (
+				doiUrl(
+					decodeURIComponent(value.sourceId.slice("https://doi.org/".length)),
+				) !== null
+			);
+		} catch {
+			return false;
+		}
+	}
+	return false;
+}
+
 export function isPaper(value: unknown): value is Paper {
 	if (!isRecord(value)) return false;
 	return (
@@ -149,12 +175,7 @@ export function isPaper(value: unknown): value is Paper {
 		hasOptionalText(value.url, 1200) &&
 		(value.url === undefined ||
 			(typeof value.url === "string" && isHttpUrl(value.url))) &&
-		(value.provenance === undefined ||
-			(isRecord(value.provenance) &&
-				value.provenance.provider === "OpenAlex" &&
-				typeof value.provenance.sourceId === "string" &&
-				/^https:\/\/openalex\.org\/W\d+$/.test(value.provenance.sourceId) &&
-				isTimestamp(value.provenance.retrievedAt))) &&
+		(value.provenance === undefined || isPaperProvenance(value.provenance)) &&
 		(value.evidence === undefined ||
 			(Array.isArray(value.evidence) &&
 				value.evidence.length <= 100 &&

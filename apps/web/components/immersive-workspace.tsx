@@ -140,7 +140,7 @@ function PaperCard({
 				<span>
 					{isUserPaper(paper)
 						? paper.provenance
-							? "Imported from OpenAlex"
+							? `Imported from ${paper.provenance.provider}`
 							: "Your library"
 						: "Illustrative source"}
 				</span>
@@ -1150,7 +1150,7 @@ export function ImmersiveWorkspace() {
 								{filteredPapers.length === 0 && <EmptySearch query={query} />}
 								<p className="collection-footnote">
 									<CircleHelp size={15} /> Illustrative papers are clearly
-									labeled. Imported metadata comes from OpenAlex; source
+									labeled. Imported metadata identifies its provider; source
 									passages still need your review.
 								</p>
 							</>
@@ -1410,7 +1410,7 @@ export function ImmersiveWorkspace() {
 											target="_blank"
 											rel="noopener noreferrer"
 										>
-											OpenAlex
+											{selectedPaper.provenance.provider}
 										</a>
 										, retrieved{" "}
 										{formatDate(selectedPaper.provenance.retrievedAt)}. Metadata

@@ -10,7 +10,7 @@ Re:Gap helps researchers organize literature, inspect limitations, explore candi
 
 - **Overview:** A responsive workspace with a draggable, zoomable **3D-projected knowledge graph**. Clicking a paper or gap node opens its evidence context in the source inspector.
 - **Paper library:** Search and sort, add custom papers (title, authors, year, venue, notes, optional DOI/source URL), inspect papers, open manually supplied source links, and delete manually added records.
-- **Scholarly search/import:** Use **Find papers** to search OpenAlex by topic or title. Import source metadata and positional abstracts with provider IDs and retrieval timestamps. DOI, URL and normalized-title checks prevent duplicate imports, including matches to manually entered papers. Missing abstracts and venues stay explicitly unavailable. Search handles loading, failure, timeout and empty results.
+- **Scholarly search/import:** Use **Find papers** to search OpenAlex by topic or title, with automatic Crossref fallback when OpenAlex is rate-limited or unavailable. Import source metadata with provider IDs and retrieval timestamps. DOI, URL and normalized-title checks prevent duplicate imports, including matches to manually entered papers. Missing abstracts and venues stay explicitly unavailable. Search handles loading, failure, timeout and empty results.
 - **Evidence capture:** On a real paper's inspector, use **Add source evidence** to save an exact quote, page/section, type, interpretation and a source-check flag. Limitation entries update the paper's displayed limitation. Select these passages when creating or editing a candidate gap.
 - **Gap review:** Search related work, select reviewed papers and record a retain/revise/reject decision with reasoning and uncertainty. A decision requires at least one source-checked passage on a reviewed paper. Review history is preserved; editing a candidate resets its current review status. Rejected candidates cannot be newly shortlisted or used for new experiment plans until revised/reviewed.
 - **Research notebook:** Export real paper records, passages, gap review history and linked experiment plans as Markdown using **Export research notebook**. Fictional seed records are excluded.
@@ -24,7 +24,7 @@ The graph uses native WebGL with a fallback, displaying up to **16 gaps, 28 pape
 
 ### Complete the evidence workflow
 
-1. **Find papers** → search a title/topic → import a real paper. OpenAlex sends metadata, not an assessment of the paper's claims.
+1. **Find papers** → search a title/topic → import a real paper. Search providers send metadata, not an assessment of the paper's claims.
 	You can also type a topic in the top search field and press **Enter** or select its search icon. This opens scholarly search and runs the query. Typing alone filters saved records in the current collection.
 2. Open the paper in **Paper library**, follow its original source, then **Add source evidence**. Paste an exact passage and its page/section; mark it checked only after reading the source.
 3. In **Gap explorer**, create a candidate, select its papers and supporting passages, and state what needs checking next.
@@ -37,7 +37,9 @@ Workspace exports now use version 2, including provenance, evidence and reviews.
 
 ### Scholarly API configuration
 
-The Next.js `GET /api/papers?q=...` route calls the OpenAlex works API with bounded result count and a timeout. Basic requests work without a key within OpenAlex's anonymous allowance. Optionally copy `apps/web/.env.example` to `apps/web/.env.local` and set `OPENALEX_API_KEY` to raise the available allowance. The key stays server-side; restart the dev server after changing it. Search terms are sent to OpenAlex. See [OpenAlex authentication](https://help.openalex.org/api/authentication/).
+The Next.js `GET /api/papers?q=...` route calls OpenAlex and automatically falls back to the public Crossref works API on provider failures, including rate limiting. Each request is bounded; a legitimate empty result is returned without changing providers. Results show their actual provider, DOI/source links and retrieval timestamp. Neither provider fabricates missing abstracts or limitations. Crossref fallback needs no account or key, but both services have usage limits.
+
+Optionally copy `apps/web/.env.example` to `apps/web/.env.local` and set `OPENALEX_API_KEY` to raise OpenAlex's available allowance. On Vercel, add the key as a server environment variable and redeploy. The key stays server-side; restart the dev server after changing it. Search terms may be sent to OpenAlex and Crossref. See [OpenAlex authentication](https://help.openalex.org/api/authentication/) and [Crossref access](https://www.crossref.org/documentation/retrieve-metadata/rest-api/access-and-authentication/).
 
 ### Run locally
 

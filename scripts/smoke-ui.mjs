@@ -149,7 +149,7 @@ async function run() {
 			json: {
 				papers: [
 					{
-						id: "imported-openalex-W999999",
+						id: "imported-crossref-browser-fixture",
 						title: "Scholarly import browser fixture",
 						authors: "Browser Test",
 						year: 2024,
@@ -158,8 +158,8 @@ async function run() {
 						limitation: "Not yet assessed.",
 						url: "https://example.org/fixture",
 						provenance: {
-							provider: "OpenAlex",
-							sourceId: "https://openalex.org/W999999",
+							provider: "Crossref",
+							sourceId: "https://doi.org/10.1000/browser-fixture",
 							retrievedAt: "2026-12-03T00:00:00.000Z",
 						},
 					},

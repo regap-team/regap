@@ -34,6 +34,11 @@ export function PaperSearchDialog({
 	const [message, setMessage] = useState("");
 	const controller = useRef<AbortController | null>(null);
 	const modalRef = useModalFocus<HTMLDivElement>(onClose);
+	const resultProviders = [
+		...new Set(
+			results.map((paper) => paper.provenance?.provider).filter(Boolean),
+		),
+	].join(", ");
 	useEffect(() => () => controller.current?.abort(), []);
 
 	const performSearch = useCallback(async (searchQuery: string) => {
@@ -104,9 +109,9 @@ export function PaperSearchDialog({
 					</button>
 				</div>
 				<p id="paper-search-description" className="modal-intro">
-					Search OpenAlex by topic or title. Imported metadata includes source
-					and retrieval information. Read the original paper to verify its
-					claims.
+					Search scholarly sources by topic or title. Imported metadata includes
+					source and retrieval information. Read the original paper to verify
+					its claims.
 				</p>
 				<form className="workspace-form" onSubmit={search}>
 					<label>
@@ -135,7 +140,7 @@ export function PaperSearchDialog({
 						(loading
 							? "Retrieving scholarly metadata…"
 							: searched
-								? `${results.length} results. Select papers to import into your library.`
+								? `${results.length} results${resultProviders ? ` from ${resultProviders}` : ""}. Select papers to import into your library.`
 								: "")}
 				</p>
 				{searched && results.length === 0 && (
@@ -152,6 +157,7 @@ export function PaperSearchDialog({
 									{paper.authors} · {paper.year}
 								</p>
 								<p>{paper.venue}</p>
+								{paper.provenance && <p>Source: {paper.provenance.provider}</p>}
 								<details>
 									<summary>Abstract and source</summary>
 									<p>{paper.summary}</p>
