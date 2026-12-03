@@ -127,6 +127,68 @@ async function run() {
 		(await page.getByText("Smoke-tested GPU paper").count()) > 0,
 		true,
 	);
+	// Quotes are explicit user evidence, never inferred from metadata.
+	await page.getByRole("button", { name: "Add source evidence" }).click();
+	await page
+		.getByLabel("Exact source quote")
+		.fill("Browser-test fixture passage, not scientific evidence.");
+	await page.getByLabel("Page or section location").fill("Fixture page 1");
+	await page
+		.getByLabel("Your interpretation")
+		.fill("Synthetic evidence used only to verify the application workflow.");
+	await page
+		.getByLabel("I checked this quote and location against the original source")
+		.check();
+	await page
+		.getByRole("button", { name: "Save evidence", exact: true })
+		.click();
+
+	// Stub the provider boundary so CI does not depend on external rate limits.
+	await page.route("**/api/papers?*", (route) =>
+		route.fulfill({
+			json: {
+				papers: [
+					{
+						id: "imported-openalex-W999999",
+						title: "Scholarly import browser fixture",
+						authors: "Browser Test",
+						year: 2024,
+						venue: "Test fixture",
+						summary: "Fixture abstract",
+						limitation: "Not yet assessed.",
+						url: "https://example.org/fixture",
+						provenance: {
+							provider: "OpenAlex",
+							sourceId: "https://openalex.org/W999999",
+							retrievedAt: "2026-12-03T00:00:00.000Z",
+						},
+					},
+				],
+			},
+		}),
+	);
+	await page.getByRole("button", { name: "Find papers", exact: true }).click();
+	const scholarlyDialog = page.getByRole("dialog", {
+		name: "Find scholarly papers",
+	});
+	await scholarlyDialog
+		.getByLabel("Topic or paper title")
+		.fill("fixture research topic");
+	await scholarlyDialog
+		.getByRole("button", { name: "Search scholarly papers", exact: true })
+		.click();
+	await scholarlyDialog
+		.getByRole("button", { name: "Import paper", exact: true })
+		.click();
+	assert.equal(
+		await scholarlyDialog
+			.getByRole("button", { name: "Already in library" })
+			.isDisabled(),
+		true,
+	);
+	await scholarlyDialog
+		.getByRole("button", { name: "Done", exact: true })
+		.click();
 
 	// A candidate gap must be explicitly grounded in one or more papers.
 	await clickNav(page, "Gap explorer");
@@ -141,12 +203,27 @@ async function run() {
 	await gapDialog
 		.getByLabel("What would you check next?")
 		.fill("Read contradictory work.");
-	await gapDialog.getByRole("checkbox").first().check();
+	await gapDialog
+		.getByRole("checkbox", { name: /Smoke-tested GPU paper/ })
+		.check();
+	await gapDialog.getByRole("checkbox", { name: /Fixture page 1/ }).check();
 	await gapDialog.getByRole("button", { name: "Create candidate gap" }).click();
 	assert.equal(
 		(await page.getByText("Smoke-tested research question").count()) > 0,
 		true,
 	);
+	await page
+		.getByLabel("Related-work search query")
+		.fill("fixture counter-evidence search");
+	await page
+		.getByLabel("Reasoning and remaining uncertainty")
+		.fill("Synthetic review fixture; no scientific novelty claim.");
+	await page.getByRole("button", { name: "Save review decision" }).click();
+	await page
+		.locator(".regap-inspector")
+		.getByText("Retained for investigation", { exact: true })
+		.first()
+		.waitFor();
 	await page.getByRole("button", { name: "Close source inspector" }).click();
 	await page
 		.getByRole("button", { name: "Shortlist", exact: true })
@@ -202,8 +279,18 @@ async function run() {
 	const destination = "/tmp/regap-workspace-smoke.json";
 	await download.saveAs(destination);
 	const exportData = JSON.parse(await readFile(destination, "utf8"));
-	assert.equal(exportData.customPapers.length, 1);
+	assert.equal(exportData.version, 2);
+	assert.equal(exportData.customPapers.length, 2);
+	assert.equal(
+		exportData.customPapers.reduce(
+			(n, paper) => n + (paper.evidence?.length ?? 0),
+			0,
+		),
+		1,
+	);
 	assert.equal(exportData.customGaps.length, 1);
+	assert.equal(exportData.customGaps[0].evidenceIds.length, 1);
+	assert.equal(exportData.customGaps[0].reviews.length, 1);
 	assert.equal(exportData.experiments.length, 1);
 
 	// Browser-side JSON import must restore all linked records.

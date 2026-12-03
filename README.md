@@ -4,19 +4,39 @@
 
 Re:Gap helps researchers organize literature, inspect limitations, explore candidate research gaps, and translate research questions into concrete experiment plans. Its interactive perspective graph displays links between papers and gap candidates.
 
-> **Prototype scope:** The bundled papers and gap candidates are fictional examples, not authentic citations or validated discoveries. The frontend runs locally in the browser; it has no external literature database, AI novelty analysis, authentication, or shared persistence yet.
+> **Scope:** Re:Gap supports real scholarly search/import and a human-reviewed evidence workflow. Bundled examples are fictional and labeled. Metadata retrieval does not verify scientific claims; source passages and gap decisions need human review. Records stay in this browser unless exported. There is no automatic PDF/AI analysis, authentication, or shared database yet.
 
 ## What works
 
 - **Overview:** A responsive workspace with a draggable, zoomable **3D-projected knowledge graph**. Clicking a paper or gap node opens its evidence context in the source inspector.
 - **Paper library:** Search and sort, add custom papers (title, authors, year, venue, notes, optional DOI/source URL), inspect papers, open manually supplied source links, and delete manually added records.
+- **Scholarly search/import:** Use **Find papers** to search OpenAlex by topic or title. Import source metadata and positional abstracts with provider IDs and retrieval timestamps. DOI, URL and normalized-title checks prevent duplicate imports, including matches to manually entered papers. Missing abstracts and venues stay explicitly unavailable. Search handles loading, failure, timeout and empty results.
+- **Evidence capture:** On a real paper's inspector, use **Add source evidence** to save an exact quote, page/section, type, interpretation and a source-check flag. Limitation entries update the paper's displayed limitation. Select these passages when creating or editing a candidate gap.
+- **Gap review:** Search related work, select reviewed papers and record a retain/revise/reject decision with reasoning and uncertainty. A decision requires at least one source-checked passage on a reviewed paper. Review history is preserved; editing a candidate resets its current review status. Rejected candidates cannot be newly shortlisted or used for new experiment plans until revised/reviewed.
+- **Research notebook:** Export real paper records, passages, gap review history and linked experiment plans as Markdown using **Export research notebook**. Fictional seed records are excluded.
 - **Gap explorer:** Create your own candidate research questions, link them to papers, inspect evidence, shortlist ideas, delete your own candidates, and create experiments from them. Custom gaps are saved locally. The graph prioritizes papers linked to the visible gaps.
 - **Experiment planning:** Save hypotheses, baselines, and success metrics; track status as planned, in progress, or completed; delete plans.
 - **Usability:** Dark/light theme, responsive navigation, keyboard search (**⌘/Ctrl + K** or **/**), draggable graph with keyboard rotation (arrow keys while a graph control is focused), reduced-motion support, and validated JSON export/import of locally stored user data.
 
 All interactive state is stored in browser `localStorage` (per browser/device). It is **not synchronized** across teammates or sessions on different devices. Exported JSON can be re-imported using **Import backup**. Import validates the version and linked records, then asks for confirmation before replacing local workspace content. It includes custom papers, custom candidate gaps, shortlists, and experiment plans.
 
-The constellation intentionally displays up to **five gaps and eight papers** at once. It prioritizes papers connected to those visible gaps; the full data remains accessible in the library and gap explorer.
+The graph uses native WebGL with a fallback, displaying up to **16 gaps, 28 papers and 12 experiments** at once. The full collection remains accessible in the library and gap explorer. These limits do not establish large-network performance.
+
+### Complete the evidence workflow
+
+1. **Find papers** → search a title/topic → import a real paper. OpenAlex sends metadata, not an assessment of the paper's claims.
+2. Open the paper in **Paper library**, follow its original source, then **Add source evidence**. Paste an exact passage and its page/section; mark it checked only after reading the source.
+3. In **Gap explorer**, create a candidate, select its papers and supporting passages, and state what needs checking next.
+4. Open the candidate's **Challenge and review** section. Search related work, import additional papers if needed, capture relevant evidence and record which sources were reviewed. Save the decision and explain uncertainty. Recording a query alone does not certify an exhaustive search.
+5. If revision is needed, **Edit candidate gap**, update the question and supporting passages, then review it again. Older decisions remain in the history.
+6. **Plan an experiment** with a hypothesis, baseline and metric. Plans do not imply experiments were conducted.
+7. Export a **research notebook** for inspection and **workspace JSON** for restoration.
+
+Workspace exports now use version 2, including provenance, evidence and reviews. Version 1 backups remain accepted. Existing browser storage keys are retained so manual entries survive the upgrade. Imports check references to papers and passages. Deletion guards preserve evidence linked to candidates and papers used in review history.
+
+### Scholarly API configuration
+
+The Next.js `GET /api/papers?q=...` route calls the OpenAlex works API with bounded result count and a timeout. Basic requests work without a key within OpenAlex's anonymous allowance. Optionally copy `apps/web/.env.example` to `apps/web/.env.local` and set `OPENALEX_API_KEY` to raise the available allowance. The key stays server-side; restart the dev server after changing it. Search terms are sent to OpenAlex. See [OpenAlex authentication](https://help.openalex.org/api/authentication/).
 
 ### Run locally
 
@@ -77,9 +97,9 @@ packages/                   Shared UI and monorepo configuration
   browser-smoke.yml         Desktop/mobile browser smoke checks
 ```
 
-## Solo development and safe deployments
+## Team development and safe deployments
 
-Re:Gap is currently maintained by one developer with AI assistance. Changes should use a feature branch and a pull request, even when there is no separate human reviewer. Keep `main` stable.
+Use feature branches and pull requests for review. Keep `main` stable and record actual contributions and validation results.
 
 1. Implement changes on `feat/*`, not directly on `main`.
 2. Run the unit tests, strict TypeScript checks, production build, and Biome lint/format checks.
@@ -92,9 +112,9 @@ For a manual release check, see [the acceptance checklist](docs/FRONTEND_QA.md).
 
 ## Next milestones
 
-1. Replace fictional fixtures with a typed backend/API and real, verified citations.
+1. Evaluate the core workflow on 10–20 real papers with manually checked evidence and known counterexamples.
 2. Introduce user accounts, database persistence, and shared team workspaces.
-3. Add paper provenance (DOI, URL, quote spans, retrieval timestamps), citation parsing, and evidence links.
+3. Extend manual passage capture to PDF text extraction and page-linked annotations, then evaluate any AI assistance against reviewed sources.
 4. Build novelty-check workflows that actively search for contradicting related work, with confidence justified by sources.
 5. Create unit, integration, accessibility, and end-to-end coverage before a production launch.
 

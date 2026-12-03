@@ -32,23 +32,35 @@ import {
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { AddGapDialog } from "@/components/add-gap-dialog";
 import { AtlasOverview } from "@/components/atlas-overview";
+import { EvidencePanel } from "@/components/evidence-panel";
+import { GapReviewPanel } from "@/components/gap-review-panel";
+import { PaperSearchDialog } from "@/components/paper-search-dialog";
 import { useModalFocus } from "@/hooks/use-modal-focus";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { demoGaps, demoPapers, type Gap, type Paper } from "@/lib/demo-data";
 import {
+	currentGapReview,
 	doiUrl,
 	type Experiment,
 	type ExperimentStatus,
+	gapReviewLabel,
 	isAppearance,
+	isEvidence,
 	isExperimentList,
+	isGap,
 	isGapList,
+	isGapReview,
 	isHttpUrl,
 	isPaperList,
 	isSavedIdList,
+	isUserPaper,
 	paperSourceUrl,
 	parseWorkspaceExport,
 	type WorkspaceExport,
 } from "@/lib/research-data";
+import type { Evidence, GapReview } from "@/lib/research-models";
+import { buildResearchReport } from "@/lib/research-report";
+import { findDuplicatePaper } from "@/lib/scholarly-search";
 
 type View = "overview" | "library" | "gaps" | "experiments";
 type Inspection = { kind: "paper" | "gap"; id: string };
@@ -126,8 +138,10 @@ function PaperCard({
 			<span className="paper-card-summary">{paper.summary}</span>
 			<span className="paper-card-foot">
 				<span>
-					{paper.id.startsWith("manual-")
-						? "Your library"
+					{isUserPaper(paper)
+						? paper.provenance
+							? "Imported from OpenAlex"
+							: "Your library"
 						: "Illustrative source"}
 				</span>
 				<span>
@@ -158,7 +172,7 @@ function GapCard({
 			<div className="gap-card-top">
 				<span className="status-pill">
 					<span />
-					{gap.confidence}
+					{gapReviewLabel(gap)}
 				</span>
 				<span className="gap-source-count">
 					{gap.id.startsWith("gap-custom-") ? "Your candidate · " : ""}
@@ -225,7 +239,11 @@ export function ImmersiveWorkspace() {
 		id: "paper-1",
 	});
 	const [showAddPaper, setShowAddPaper] = useState(false);
+	const [paperSearch, setPaperSearch] = useState<{ query: string } | null>(
+		null,
+	);
 	const [showAddGap, setShowAddGap] = useState(false);
+	const [gapToEdit, setGapToEdit] = useState<Gap | null>(null);
 	const [showExperimentForm, setShowExperimentForm] = useState(false);
 	const [gapFilter, setGapFilter] = useState<"all" | "saved">("all");
 	const [importError, setImportError] = useState<string | null>(null);
@@ -393,6 +411,16 @@ export function ImmersiveWorkspace() {
 
 	function toggleSavedGap(id: string) {
 		if (!dataReady) return;
+		if (
+			gaps.some(
+				(gap) => gap.id === id && currentGapReview(gap)?.decision === "reject",
+			)
+		) {
+			window.alert(
+				"Revise and review this rejected candidate before shortlisting it.",
+			);
+			return;
+		}
 		setSavedGapIds((previous) =>
 			previous.includes(id)
 				? previous.filter((item) => item !== id)
@@ -401,17 +429,120 @@ export function ImmersiveWorkspace() {
 	}
 
 	function createGap(gap: Gap) {
-		if (!dataReady) return;
-		if (customGaps.length >= 1000) {
+		if (!dataReady || !isGap(gap)) return;
+		if (
+			customGaps.length >= 1000 &&
+			!customGaps.some((item) => item.id === gap.id)
+		) {
 			window.alert(
 				"The local gap collection is full. Export your records before adding more.",
 			);
 			return;
 		}
-		setCustomGaps((previous) => [gap, ...previous]);
+		setCustomGaps((previous) =>
+			previous.some((item) => item.id === gap.id)
+				? previous.map((item) => (item.id === gap.id ? gap : item))
+				: [gap, ...previous],
+		);
 		setShowAddGap(false);
+		setGapToEdit(null);
 		navigate("gaps");
 		inspectGap(gap.id);
+	}
+
+	function importScholarlyPaper(paper: Paper): string {
+		if (!dataReady) return "The library is still loading. Please try again.";
+		if (!isPaperList([paper])) return "This paper could not be validated.";
+		if (findDuplicatePaper(paper, papers))
+			return "This paper is already in your library.";
+		if (customPapers.length >= 1000)
+			return "Your library is full. Export your records before adding more.";
+		setCustomPapers((previous) =>
+			findDuplicatePaper(paper, previous) ? previous : [paper, ...previous],
+		);
+		setInspection({ kind: "paper", id: paper.id });
+		return `Imported “${paper.title}”.`;
+	}
+
+	function addEvidence(paperId: string, evidence: Evidence) {
+		if (!dataReady || !isEvidence(evidence)) return;
+		setCustomPapers((previous) =>
+			previous.map((paper) =>
+				paper.id === paperId && (paper.evidence?.length ?? 0) < 100
+					? {
+							...paper,
+							evidence: [...(paper.evidence ?? []), evidence],
+							limitation:
+								evidence.kind === "limitation"
+									? (evidence.note || evidence.quote).slice(0, 2000)
+									: paper.limitation,
+						}
+					: paper,
+			),
+		);
+	}
+
+	function removeEvidence(paperId: string, evidenceId: string) {
+		if (customGaps.some((gap) => gap.evidenceIds?.includes(evidenceId))) {
+			window.alert(
+				"This passage supports a candidate gap. Remove that gap before deleting its evidence.",
+			);
+			return;
+		}
+		if (
+			customGaps.some((gap) =>
+				gap.reviews?.some((review) => review.sourceIds.includes(paperId)),
+			)
+		) {
+			window.alert(
+				"This paper is part of a recorded review. Keep its evidence to preserve that review's context.",
+			);
+			return;
+		}
+		setCustomPapers((previous) =>
+			previous.map((paper) =>
+				paper.id === paperId
+					? {
+							...paper,
+							evidence: (paper.evidence ?? []).filter(
+								(item) => item.id !== evidenceId,
+							),
+							limitation:
+								(paper.evidence ?? [])
+									.filter(
+										(item) =>
+											item.id !== evidenceId && item.kind === "limitation",
+									)
+									.at(-1)?.note ||
+								(paper.evidence ?? [])
+									.filter(
+										(item) =>
+											item.id !== evidenceId && item.kind === "limitation",
+									)
+									.at(-1)
+									?.quote.slice(0, 2000) ||
+								"Not yet assessed. Read the source before identifying a limitation.",
+						}
+					: paper,
+			),
+		);
+	}
+
+	function saveGapReview(gapId: string, review: GapReview) {
+		if (!dataReady || !isGapReview(review)) return;
+		setCustomGaps((previous) =>
+			previous.map((gap) =>
+				gap.id === gapId && (gap.reviews?.length ?? 0) < 100
+					? {
+							...gap,
+							confidence: "Evidence reviewed",
+							reviews: [...(gap.reviews ?? []), review],
+						}
+					: gap,
+			),
+		);
+		if (review.decision !== "retain")
+			setSavedGapIds((previous) => previous.filter((id) => id !== gapId));
 	}
 
 	function deleteGap(id: string) {
@@ -432,6 +563,16 @@ export function ImmersiveWorkspace() {
 
 	function startExperiment(id?: string) {
 		if (!dataReady) return;
+		if (
+			gaps.some(
+				(gap) => gap.id === id && currentGapReview(gap)?.decision === "reject",
+			)
+		) {
+			window.alert(
+				"Revise and review this rejected candidate before planning an experiment.",
+			);
+			return;
+		}
 		setExperimentGapId(id ?? shortlistedGaps[0]?.id ?? gaps[0]?.id ?? "");
 		setExperimentTitle("");
 		setExperimentHypothesis("");
@@ -476,6 +617,12 @@ export function ImmersiveWorkspace() {
 			limitation:
 				"Not yet assessed. Read the source before identifying a limitation.",
 		};
+		if (findDuplicatePaper(paper, customPapers)) {
+			window.alert(
+				"This paper is already in your library. Inspect its existing record instead.",
+			);
+			return;
+		}
 		setCustomPapers((previous) => [paper, ...previous]);
 		setNewPaperTitle("");
 		setNewPaperAuthors("");
@@ -491,7 +638,13 @@ export function ImmersiveWorkspace() {
 	function deletePaper(id: string) {
 		const paper = customPapers.find((item) => item.id === id);
 		if (!paper) return;
-		if (gaps.some((gap) => gap.sourceIds.includes(id))) {
+		if (
+			gaps.some(
+				(gap) =>
+					gap.sourceIds.includes(id) ||
+					gap.reviews?.some((review) => review.sourceIds.includes(id)),
+			)
+		) {
 			window.alert(
 				"This paper supports a research gap. Remove that candidate gap before deleting its evidence.",
 			);
@@ -519,6 +672,14 @@ export function ImmersiveWorkspace() {
 			!experimentBaseline.trim() ||
 			!experimentMetric.trim() ||
 			!gaps.some((gap) => gap.id === experimentGapId)
+		)
+			return;
+		if (
+			gaps.some(
+				(gap) =>
+					gap.id === experimentGapId &&
+					currentGapReview(gap)?.decision === "reject",
+			)
 		)
 			return;
 		const experiment: Experiment = {
@@ -555,7 +716,7 @@ export function ImmersiveWorkspace() {
 		if (!dataReady) return;
 		const data: WorkspaceExport = {
 			format: "regap-local-export",
-			version: 1,
+			version: 2,
 			exportedAt: new Date().toISOString(),
 			customPapers,
 			customGaps,
@@ -569,6 +730,27 @@ export function ImmersiveWorkspace() {
 		const link = document.createElement("a");
 		link.href = url;
 		link.download = "regap-workspace.json";
+		link.click();
+		window.setTimeout(() => URL.revokeObjectURL(url), 0);
+	}
+
+	function exportResearchNotebook() {
+		if (!dataReady) return;
+		const report = buildResearchReport({
+			format: "regap-local-export",
+			version: 2,
+			exportedAt: new Date().toISOString(),
+			customPapers,
+			customGaps,
+			savedGapIds,
+			experiments,
+		});
+		const url = URL.createObjectURL(
+			new Blob([report], { type: "text/markdown;charset=utf-8" }),
+		);
+		const link = document.createElement("a");
+		link.href = url;
+		link.download = "regap-research-notebook.md";
 		link.click();
 		window.setTimeout(() => URL.revokeObjectURL(url), 0);
 	}
@@ -701,6 +883,15 @@ export function ImmersiveWorkspace() {
 							type="button"
 							className="sidebar-link"
 							disabled={!dataReady}
+							onClick={exportResearchNotebook}
+						>
+							<Download size={17} />
+							<span>Export research notebook</span>
+						</button>
+						<button
+							type="button"
+							className="sidebar-link"
+							disabled={!dataReady}
 							onClick={() => importRef.current?.click()}
 						>
 							<Download size={19} />
@@ -738,7 +929,7 @@ export function ImmersiveWorkspace() {
 						<div>
 							<strong>Re:Gap workspace</strong>
 							<span className="sidebar-footer-status">
-								Local prototype · Demo data
+								Local research workspace
 							</span>
 						</div>
 						<MoreHorizontal size={18} />
@@ -841,6 +1032,14 @@ export function ImmersiveWorkspace() {
 								<p className="section-description">{content.description}</p>
 							</div>
 							<div className="section-action">
+								<button
+									type="button"
+									className="ghost-button"
+									disabled={!dataReady}
+									onClick={() => setPaperSearch({ query: "" })}
+								>
+									<Search size={17} /> Find papers
+								</button>
 								{view === "gaps" ? (
 									<button
 										type="button"
@@ -930,8 +1129,8 @@ export function ImmersiveWorkspace() {
 								{filteredPapers.length === 0 && <EmptySearch query={query} />}
 								<p className="collection-footnote">
 									<CircleHelp size={15} /> Illustrative papers are clearly
-									labeled. Only manually added entries represent information you
-									supplied.
+									labeled. Imported metadata comes from OpenAlex; source
+									passages still need your review.
 								</p>
 							</>
 						)}
@@ -1182,6 +1381,31 @@ export function ImmersiveWorkspace() {
 								<div className="inspector-divider" />
 								<h4>Potential limitation</h4>
 								<p>{selectedPaper.limitation}</p>
+								{selectedPaper.provenance && (
+									<p className="research-help">
+										Metadata from{" "}
+										<a
+											href={selectedPaper.provenance.sourceId}
+											target="_blank"
+											rel="noopener noreferrer"
+										>
+											OpenAlex
+										</a>
+										, retrieved{" "}
+										{formatDate(selectedPaper.provenance.retrievedAt)}. Metadata
+										is not a source check.
+									</p>
+								)}
+								{isUserPaper(selectedPaper) && (
+									<EvidencePanel
+										key={selectedPaper.id}
+										paper={selectedPaper}
+										onAdd={(evidence) =>
+											addEvidence(selectedPaper.id, evidence)
+										}
+										onRemove={(id) => removeEvidence(selectedPaper.id, id)}
+									/>
+								)}
 								<div className="inspector-divider" />
 								<h4>Linked candidate gaps</h4>
 								<div className="inspector-links">
@@ -1200,7 +1424,7 @@ export function ImmersiveWorkspace() {
 										gap.sourceIds.includes(selectedPaper.id),
 									) && <p>No candidate gaps linked yet.</p>}
 								</div>
-								{selectedPaper.id.startsWith("manual-") ? (
+								{isUserPaper(selectedPaper) ? (
 									<button
 										type="button"
 										className="danger-button"
@@ -1228,7 +1452,7 @@ export function ImmersiveWorkspace() {
 								<h3>{selectedGap.title}</h3>
 								<span className="status-pill">
 									<span />
-									{selectedGap.confidence}
+									{gapReviewLabel(selectedGap)}
 								</span>
 								<div className="inspector-divider" />
 								<h4>Research question</h4>
@@ -1253,6 +1477,47 @@ export function ImmersiveWorkspace() {
 										) : null;
 									})}
 								</div>
+								{papers
+									.filter((paper) => selectedGap.sourceIds.includes(paper.id))
+									.flatMap((paper) =>
+										(paper.evidence ?? [])
+											.filter((evidence) =>
+												selectedGap.evidenceIds?.includes(evidence.id),
+											)
+											.map((evidence) => (
+												<article className="evidence-record" key={evidence.id}>
+													<strong>{paper.title}</strong>
+													<blockquote>{evidence.quote}</blockquote>
+													<p>
+														{evidence.location} ·{" "}
+														{evidence.verified
+															? "Checked against source"
+															: "Awaiting source check"}
+													</p>
+												</article>
+											)),
+									)}
+								{selectedGap.id.startsWith("gap-custom-") && (
+									<button
+										type="button"
+										className="ghost-button"
+										onClick={() => {
+											setGapToEdit(selectedGap);
+											setShowAddGap(true);
+										}}
+									>
+										Edit candidate gap
+									</button>
+								)}
+								{selectedGap.id.startsWith("gap-custom-") && (
+									<GapReviewPanel
+										key={selectedGap.id}
+										gap={selectedGap}
+										papers={papers}
+										onSave={(review) => saveGapReview(selectedGap.id, review)}
+										onSearch={(query) => setPaperSearch({ query })}
+									/>
+								)}
 								<button
 									type="button"
 									className="primary-button inspector-primary"
@@ -1297,9 +1562,22 @@ export function ImmersiveWorkspace() {
 
 			{showAddGap && (
 				<AddGapDialog
+					key={gapToEdit?.id ?? "new"}
+					initialGap={gapToEdit}
 					papers={papers}
-					onClose={() => setShowAddGap(false)}
+					onClose={() => {
+						setShowAddGap(false);
+						setGapToEdit(null);
+					}}
 					onCreate={createGap}
+				/>
+			)}
+			{paperSearch && (
+				<PaperSearchDialog
+					papers={papers}
+					initialQuery={paperSearch.query}
+					onClose={() => setPaperSearch(null)}
+					onImport={importScholarlyPaper}
 				/>
 			)}
 			{showAddPaper && (
@@ -1465,7 +1743,11 @@ export function ImmersiveWorkspace() {
 									onChange={(event) => setExperimentGapId(event.target.value)}
 								>
 									{gaps.map((gap) => (
-										<option key={gap.id} value={gap.id}>
+										<option
+											key={gap.id}
+											value={gap.id}
+											disabled={currentGapReview(gap)?.decision === "reject"}
+										>
 											{gap.title}
 										</option>
 									))}

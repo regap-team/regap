@@ -4,23 +4,43 @@ import { CheckCircle2, FileText, Plus, X } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { useModalFocus } from "@/hooks/use-modal-focus";
 import type { Gap, Paper } from "@/lib/demo-data";
+import { isUserPaper } from "@/lib/research-data";
 
 type AddGapDialogProps = {
 	papers: Paper[];
 	onClose: () => void;
 	onCreate: (gap: Gap) => void;
+	initialGap?: Gap | null;
 };
 
-export function AddGapDialog({ papers, onClose, onCreate }: AddGapDialogProps) {
-	const [title, setTitle] = useState("");
-	const [description, setDescription] = useState("");
-	const [nextStep, setNextStep] = useState("");
-	const [sourceIds, setSourceIds] = useState<string[]>([]);
+export function AddGapDialog({
+	papers,
+	onClose,
+	onCreate,
+	initialGap,
+}: AddGapDialogProps) {
+	const [title, setTitle] = useState(initialGap?.title ?? "");
+	const [description, setDescription] = useState(initialGap?.description ?? "");
+	const [nextStep, setNextStep] = useState(initialGap?.nextStep ?? "");
+	const [sourceIds, setSourceIds] = useState<string[]>(
+		initialGap?.sourceIds ?? [],
+	);
+	const [evidenceIds, setEvidenceIds] = useState<string[]>(
+		initialGap?.evidenceIds ?? [],
+	);
 	const [sourceError, setSourceError] = useState(false);
 	const modalRef = useModalFocus<HTMLDivElement>(onClose);
 
 	function toggleSource(id: string) {
 		setSourceError(false);
+		const removedIds = new Set(
+			papers
+				.find((paper) => paper.id === id)
+				?.evidence?.map((evidence) => evidence.id) ?? [],
+		);
+		setEvidenceIds((previous) =>
+			previous.filter((evidenceId) => !removedIds.has(evidenceId)),
+		);
 		setSourceIds((previous) =>
 			previous.includes(id)
 				? previous.filter((sourceId) => sourceId !== id)
@@ -37,12 +57,15 @@ export function AddGapDialog({ papers, onClose, onCreate }: AddGapDialogProps) {
 		if (!title.trim() || !description.trim() || !nextStep.trim()) return;
 
 		onCreate({
-			id: `gap-custom-${crypto.randomUUID()}`,
+			...initialGap,
+			id: initialGap?.id ?? `gap-custom-${crypto.randomUUID()}`,
 			title: title.trim(),
 			description: description.trim(),
 			nextStep: nextStep.trim(),
 			confidence: "Needs validation",
 			sourceIds,
+			evidenceIds,
+			updatedAt: new Date().toISOString(),
 		});
 	}
 
@@ -65,7 +88,9 @@ export function AddGapDialog({ papers, onClose, onCreate }: AddGapDialogProps) {
 				<div className="modal-head">
 					<div>
 						<span className="eyebrow">FROM LITERATURE TO DISCOVERY</span>
-						<h2 id="add-gap-heading">New research gap</h2>
+						<h2 id="add-gap-heading">
+							{initialGap ? "Edit candidate gap" : "New research gap"}
+						</h2>
 					</div>
 					<button
 						type="button"
@@ -132,7 +157,7 @@ export function AddGapDialog({ papers, onClose, onCreate }: AddGapDialogProps) {
 										<strong>{paper.title}</strong>
 										<small>
 											{paper.year} ·{" "}
-											{paper.id.startsWith("manual-")
+											{isUserPaper(paper)
 												? "Your source"
 												: "Illustrative example"}
 										</small>
@@ -151,13 +176,42 @@ export function AddGapDialog({ papers, onClose, onCreate }: AddGapDialogProps) {
 							{sourceIds.length === 1 ? "paper" : "papers"}
 						</p>
 					</fieldset>
+					<fieldset className="research-source-picker">
+						<legend>Supporting source passages</legend>
+						<p>
+							Link captured evidence from your selected papers. Add passages in
+							the source inspector first.
+						</p>
+						{papers
+							.filter((paper) => sourceIds.includes(paper.id))
+							.flatMap((paper) =>
+								(paper.evidence ?? []).map((evidence) => (
+									<label key={evidence.id} className="research-check">
+										<input
+											type="checkbox"
+											checked={evidenceIds.includes(evidence.id)}
+											onChange={(event) =>
+												setEvidenceIds((previous) =>
+													event.target.checked
+														? [...previous, evidence.id]
+														: previous.filter((id) => id !== evidence.id),
+												)
+											}
+										/>
+										<span>
+											{evidence.location}: {evidence.quote}
+										</span>
+									</label>
+								)),
+							)}
+					</fieldset>
 					<div className="modal-actions">
 						<button type="button" className="ghost-button" onClick={onClose}>
 							Cancel
 						</button>
 						<button type="submit" className="primary-button">
 							<Plus size={17} />
-							Create candidate gap
+							{initialGap ? "Save candidate changes" : "Create candidate gap"}
 						</button>
 					</div>
 				</form>
