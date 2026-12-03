@@ -6,6 +6,7 @@ import "./observatory.css";
 import "./atlas.css";
 import "./research.css";
 import "./traceability.css";
+import "./experiments.css";
 
 const geistSans = localFont({
 	src: "./fonts/GeistVF.woff",

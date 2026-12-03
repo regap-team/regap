@@ -12,8 +12,11 @@ import {
 	isSavedIdList,
 	paperSourceUrl,
 	parseWorkspaceExport,
+	predictionFlipped,
 	selectVisibleSamples,
+	summarizeResults,
 } from "./research-data.ts";
+import { buildResearchReport } from "./research-report.ts";
 
 const paper = {
 	id: "manual-p1",
@@ -286,4 +289,105 @@ test("hiding samples with no references leaves no sample records", () => {
 test("boolean settings validate strictly", () => {
 	assert.equal(isBooleanSetting(false), true);
 	assert.equal(isBooleanSetting("false"), false);
+});
+
+const pixel =
+	"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+const result = {
+	id: "result-1",
+	sampleId: "CIFAR-10 test #1042",
+	trueLabel: "cat",
+	attack: "FGSM",
+	epsilon: 8 / 255,
+	original: { predictedLabel: "cat", confidence: 0.92, heatmap: pixel },
+	perturbed: { predictedLabel: "dog", confidence: 0.71, heatmap: pixel },
+	similarity: { metric: "SSIM", value: 0.84 },
+	notes: "Attention stays on the face.",
+	recordedAt: "2026-12-03T12:00:00.000Z",
+};
+
+test("experiments with original vs. perturbed results round-trip in a v3 backup", () => {
+	const withResults = { ...experiment, results: [result] };
+	assert.equal(isExperimentList([withResults]), true);
+	const payload = backup({ version: 3, experiments: [withResults] });
+	assert.deepEqual(parseWorkspaceExport(payload), payload);
+});
+
+test("v1 and v2 backups without results still import", () => {
+	assert.doesNotThrow(() => parseWorkspaceExport(backup({ version: 1 })));
+	assert.doesNotThrow(() => parseWorkspaceExport(backup({ version: 2 })));
+});
+
+test("malformed results and heatmaps are rejected", () => {
+	for (const bad of [
+		{ ...result, id: "not-a-result" },
+		{ ...result, epsilon: 8 },
+		{ ...result, original: { ...result.original, confidence: 1.2 } },
+		{ ...result, perturbed: { ...result.perturbed, predictedLabel: "" } },
+		{
+			...result,
+			original: { ...result.original, heatmap: "javascript:alert(1)" },
+		},
+		{
+			...result,
+			original: {
+				...result.original,
+				heatmap: "data:image/svg+xml;base64,PHN2Zz4=",
+			},
+		},
+		{ ...result, similarity: { metric: "SSIM", value: "high" } },
+		{ ...result, recordedAt: "yesterday" },
+	])
+		assert.equal(
+			isExperimentList([{ ...experiment, results: [bad] }]),
+			false,
+			JSON.stringify(Object.keys(bad)),
+		);
+	assert.equal(
+		isExperimentList([{ ...experiment, results: [result, { ...result }] }]),
+		false,
+	);
+});
+
+test("result summary reports flips, confidence shift and similarity", () => {
+	assert.equal(predictionFlipped(result), true);
+	assert.equal(
+		predictionFlipped({
+			...result,
+			perturbed: { ...result.perturbed, predictedLabel: " Cat " },
+		}),
+		false,
+	);
+	const summary = summarizeResults([
+		result,
+		{
+			...result,
+			id: "result-2",
+			perturbed: { predictedLabel: "cat", confidence: 0.88 },
+			similarity: { metric: "ssim", value: 0.96 },
+		},
+	]);
+	assert.equal(summary.samples, 2);
+	assert.equal(summary.flipRate, 0.5);
+	assert.ok(Math.abs(summary.meanConfidenceShift - -0.125) < 1e-9);
+	assert.ok(Math.abs(summary.meanSimilarity - 0.9) < 1e-9);
+	assert.equal(
+		summarizeResults([
+			result,
+			{ ...result, id: "result-2", similarity: { metric: "IoU", value: 1 } },
+		]).meanSimilarity,
+		null,
+	);
+	assert.equal(summarizeResults([]).samples, 0);
+});
+
+test("research notebook lists recorded results without embedding images", () => {
+	const report = buildResearchReport(
+		backup({ version: 3, experiments: [{ ...experiment, results: [result] }] }),
+	);
+	assert.match(report, /Recorded results: original vs\. perturbed/);
+	assert.match(report, /\| CIFAR-10 test #1042 \| cat \| FGSM/);
+	assert.match(report, /≈ 8\/255/);
+	assert.doesNotMatch(report, /data:image/);
 });
