@@ -4,7 +4,7 @@
 
 Re:Gap helps researchers organize literature, inspect limitations, explore candidate research gaps, and translate research questions into concrete experiment plans. Its interactive perspective graph displays links between papers and gap candidates.
 
-> **Scope:** Re:Gap supports real scholarly search/import and a human-reviewed evidence workflow. Bundled examples are fictional and labeled. Metadata retrieval does not verify scientific claims; source passages and gap decisions need human review. Records stay in this browser unless exported. There is no automatic PDF/AI analysis, authentication, or shared database yet.
+> **Scope:** Re:Gap supports real scholarly search/import and a human-reviewed evidence workflow. Bundled examples are fictional, labeled and hidden by default (use **Show sample data** to bring them back). Metadata retrieval does not verify scientific claims; source passages and gap decisions need human review. Records stay in this browser unless exported. There is no automatic PDF/AI analysis, authentication, or shared database yet.
 
 ## What works
 
@@ -69,6 +69,16 @@ Run the data regression tests directly with:
 ```bash
 pnpm test:unit
 ```
+
+## Deploy on your own domain
+
+The app has no hardcoded hostnames.
+
+1. Import the repository in [Vercel](https://vercel.com/new) and set **Root Directory** to `apps/web` (framework: Next.js; pnpm and Turbo are detected).
+2. Optionally add `OPENALEX_API_KEY` as a server environment variable, then deploy.
+3. For a custom domain, add it under **Project → Settings → Domains**, create the DNS records Vercel shows, set `NEXT_PUBLIC_SITE_URL=https://your-domain` and redeploy.
+
+Any Node.js 24 host also works: `pnpm install --frozen-lockfile && pnpm exec turbo run build --filter=web && pnpm --filter web start`. Security headers are set in `apps/web/next.config.js`. Records stay in each visitor's browser, so a deployment stores no research data on the server.
 
 ## Repository structure
 

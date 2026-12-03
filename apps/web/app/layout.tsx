@@ -19,7 +19,27 @@ const geistMono = localFont({
 	display: "swap",
 });
 
+/**
+ * The public URL comes from the environment so the app can move to its own
+ * domain without code changes. On Vercel, VERCEL_PROJECT_PRODUCTION_URL is set
+ * automatically; NEXT_PUBLIC_SITE_URL overrides it for a custom domain.
+ */
+function siteUrl(): URL | undefined {
+	const configured =
+		process.env.NEXT_PUBLIC_SITE_URL ??
+		(process.env.VERCEL_PROJECT_PRODUCTION_URL
+			? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+			: undefined);
+	if (!configured) return undefined;
+	try {
+		return new URL(configured);
+	} catch {
+		return undefined;
+	}
+}
+
 export const metadata: Metadata = {
+	metadataBase: siteUrl(),
 	title: "Re:Gap | Research Atlas",
 	description:
 		"A research workspace for tracing literature, identifying evidence-linked gaps, and planning reproducible experiments.",

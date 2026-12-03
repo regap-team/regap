@@ -276,7 +276,7 @@ export function ImmersiveWorkspace() {
 	);
 	const [showSamples, setShowSamples] = usePersistentState<boolean>(
 		"regap:show-samples:v1",
-		true,
+		false,
 		isBooleanSetting,
 	);
 	const [savedGapIds, setSavedGapIds, savedReady] = usePersistentState<
