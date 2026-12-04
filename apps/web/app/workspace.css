@@ -1249,6 +1249,9 @@
 	color: var(--rg-muted);
 	font-size: 11px;
 }
+.collection-subtitle {
+	margin-left: 0.35em;
+}
 .collection-caption {
 	display: inline-flex;
 	align-items: center;

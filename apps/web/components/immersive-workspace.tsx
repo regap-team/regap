@@ -8,7 +8,9 @@ import {
 	BookOpen,
 	Check,
 	CheckCircle2,
+	ChevronDown,
 	ChevronRight,
+	ChevronUp,
 	CircleHelp,
 	Command,
 	Download,
@@ -39,6 +41,10 @@ import { AtlasOverview } from "@/components/atlas-overview";
 import { EvidenceCard } from "@/components/citation-badge";
 import { EvidencePanel } from "@/components/evidence-panel";
 import { ExperimentResults } from "@/components/experiment-results";
+import {
+	buildExperimentSeries,
+	ExperimentSeries,
+} from "@/components/experiment-series";
 import { GapReviewPanel } from "@/components/gap-review-panel";
 import { PaperSearchDialog } from "@/components/paper-search-dialog";
 import {
@@ -69,6 +75,7 @@ import {
 	paperSourceUrl,
 	parseWorkspaceExport,
 	selectVisibleSamples,
+	summarizeResults,
 	WORKSPACE_EXPORT_VERSION,
 	type WorkspaceExport,
 } from "@/lib/research-data";
@@ -140,6 +147,8 @@ function PaperCard({
 	selected: boolean;
 	onOpen: (id: string) => void;
 }) {
+	const passages = paper.evidence?.length ?? 0;
+	const checked = paper.evidence?.filter((item) => item.verified).length ?? 0;
 	return (
 		<button
 			type="button"
@@ -165,6 +174,8 @@ function PaperCard({
 							? `Imported from ${paper.provenance.provider}`
 							: "Your library"
 						: "Illustrative source"}
+					{passages > 0 &&
+						` · ${passages} ${passages === 1 ? "passage" : "passages"}${checked === passages ? ", all source-checked" : ` (${checked} checked)`}`}
 				</span>
 				<span>
 					Inspect source <ChevronRight size={14} />
@@ -311,6 +322,10 @@ export function ImmersiveWorkspace() {
 	const [experimentMetric, setExperimentMetric] = useState("");
 	const searchRef = useRef<HTMLInputElement>(null);
 	const importRef = useRef<HTMLInputElement>(null);
+	// Per-card overrides; by default only the first of a long list is expanded.
+	const [expandedExperiments, setExpandedExperiments] = useState<
+		Record<string, boolean>
+	>({});
 	const paperTitleRef = useRef<HTMLInputElement>(null);
 	const experimentTitleRef = useRef<HTMLInputElement>(null);
 	const paperDialogRef = useModalFocus<HTMLDivElement>(
@@ -378,6 +393,11 @@ export function ImmersiveWorkspace() {
 		`${experiment.title} ${experiment.hypothesis} ${experiment.metric}`
 			.toLowerCase()
 			.includes(normalizedQuery),
+	);
+	const experimentSeries = buildExperimentSeries(
+		filteredExperiments,
+		(gapId) =>
+			allGaps.find((gap) => gap.id === gapId)?.title ?? "Linked candidate gap",
 	);
 	const selectedPaper =
 		inspection?.kind === "paper"
@@ -467,6 +487,7 @@ export function ImmersiveWorkspace() {
 	}
 
 	function showExperiment(id: string) {
+		setExpandedExperiments((previous) => ({ ...previous, [id]: true }));
 		navigate("experiments");
 		window.requestAnimationFrame(() =>
 			document
@@ -1433,80 +1454,151 @@ export function ImmersiveWorkspace() {
 										</button>
 									</div>
 								) : (
-									<div className="experiments-list">
-										{filteredExperiments.map((experiment) => (
-											<article
-												key={experiment.id}
-												id={`experiment-${experiment.id}`}
-												className={`experiment-card ${experiment.results?.length ? "experiment-card--with-results" : ""}`}
-											>
-												<div className="experiment-card-head">
-													<span className="experiment-icon">
-														<FlaskConical size={20} />
-													</span>
-													<span className="experiment-date">
-														{formatDate(experiment.createdAt)}
-													</span>
-													<label className="experiment-status-label">
-														<span className="sr-only">
-															Status for {experiment.title}
-														</span>
-														<select
-															value={experiment.status}
-															onChange={(event) =>
-																updateExperimentStatus(
-																	experiment.id,
-																	event.target.value as ExperimentStatus,
-																)
+									<>
+										<ExperimentSeries
+											groups={experimentSeries}
+											onOpenExperiment={showExperiment}
+											onOpenGap={inspectGap}
+										/>
+										<div className="experiments-list">
+											{filteredExperiments.map((experiment, index) => {
+												const expanded =
+													expandedExperiments[experiment.id] ??
+													(filteredExperiments.length <= 2 || index === 0);
+												const summary = summarizeResults(
+													experiment.results ?? [],
+												);
+												return (
+													<article
+														key={experiment.id}
+														id={`experiment-${experiment.id}`}
+														className={`experiment-card ${experiment.results?.length ? "experiment-card--with-results" : ""} ${expanded ? "" : "experiment-card--collapsed"}`}
+													>
+														<div className="experiment-card-head">
+															<span className="experiment-icon">
+																<FlaskConical size={20} />
+															</span>
+															<span className="experiment-date">
+																{formatDate(experiment.createdAt)}
+															</span>
+															<label className="experiment-status-label">
+																<span className="sr-only">
+																	Status for {experiment.title}
+																</span>
+																<select
+																	value={experiment.status}
+																	onChange={(event) =>
+																		updateExperimentStatus(
+																			experiment.id,
+																			event.target.value as ExperimentStatus,
+																		)
+																	}
+																>
+																	<option value="planned">Planned</option>
+																	<option value="in-progress">
+																		In progress
+																	</option>
+																	<option value="complete">Completed</option>
+																</select>
+															</label>
+															<button
+																type="button"
+																className="icon-button experiment-delete"
+																aria-label={`Delete ${experiment.title}`}
+																onClick={() => removeExperiment(experiment.id)}
+															>
+																<Trash2 size={16} />
+															</button>
+														</div>
+														<h2>{experiment.title}</h2>
+														<button
+															type="button"
+															className="experiment-link"
+															onClick={() => inspectGap(experiment.gapId)}
+														>
+															{allGaps.find(
+																(gap) => gap.id === experiment.gapId,
+															)?.title ?? "Linked candidate gap"}{" "}
+															<ArrowUpRight size={14} />
+														</button>
+														{!expanded && (
+															<p className="experiment-collapsed-summary">
+																{summary.samples > 0 ? (
+																	<>
+																		<span>
+																			{summary.samples}{" "}
+																			{summary.samples === 1
+																				? "result"
+																				: "results"}
+																		</span>
+																		<span>
+																			{(summary.flipRate * 100).toFixed(1)}%
+																			prediction changed
+																		</span>
+																		{summary.meanSimilarity !== null && (
+																			<span>
+																				mean {summary.similarityMetric}{" "}
+																				{summary.meanSimilarity.toFixed(3)}
+																			</span>
+																		)}
+																	</>
+																) : (
+																	<span>No results recorded yet</span>
+																)}
+															</p>
+														)}
+														<button
+															type="button"
+															className="experiment-toggle"
+															aria-expanded={expanded}
+															aria-controls={`experiment-body-${experiment.id}`}
+															onClick={() =>
+																setExpandedExperiments((previous) => ({
+																	...previous,
+																	[experiment.id]: !expanded,
+																}))
 															}
 														>
-															<option value="planned">Planned</option>
-															<option value="in-progress">In progress</option>
-															<option value="complete">Completed</option>
-														</select>
-													</label>
-													<button
-														type="button"
-														className="icon-button experiment-delete"
-														aria-label={`Delete ${experiment.title}`}
-														onClick={() => removeExperiment(experiment.id)}
-													>
-														<Trash2 size={16} />
-													</button>
-												</div>
-												<h2>{experiment.title}</h2>
-												<button
-													type="button"
-													className="experiment-link"
-													onClick={() => inspectGap(experiment.gapId)}
-												>
-													{allGaps.find((gap) => gap.id === experiment.gapId)
-														?.title ?? "Linked candidate gap"}{" "}
-													<ArrowUpRight size={14} />
-												</button>
-												<div className="experiment-fields">
-													<div>
-														<span>HYPOTHESIS</span>
-														<p>{experiment.hypothesis}</p>
-													</div>
-													<div>
-														<span>BASELINE</span>
-														<p>{experiment.baseline}</p>
-													</div>
-													<div>
-														<span>SUCCESS METRIC</span>
-														<p>{experiment.metric}</p>
-													</div>
-												</div>
-												<ExperimentResults
-													experiment={experiment}
-													onAddResult={addExperimentResult}
-													onImportResults={importExperimentResults}
-													onRemoveResult={removeExperimentResult}
-												/>
-											</article>
-										))}
-									</div>
+															{expanded ? (
+																<>
+																	Hide details <ChevronUp size={15} />
+																</>
+															) : (
+																<>
+																	Show hypothesis and results{" "}
+																	<ChevronDown size={15} />
+																</>
+															)}
+														</button>
+														{expanded && (
+															<div id={`experiment-body-${experiment.id}`}>
+																<div className="experiment-fields">
+																	<div>
+																		<span>HYPOTHESIS</span>
+																		<p>{experiment.hypothesis}</p>
+																	</div>
+																	<div>
+																		<span>BASELINE</span>
+																		<p>{experiment.baseline}</p>
+																	</div>
+																	<div>
+																		<span>SUCCESS METRIC</span>
+																		<p>{experiment.metric}</p>
+																	</div>
+																</div>
+																<ExperimentResults
+																	experiment={experiment}
+																	onAddResult={addExperimentResult}
+																	onImportResults={importExperimentResults}
+																	onRemoveResult={removeExperimentResult}
+																/>
+															</div>
+														)}
+													</article>
+												);
+											})}
+										</div>
+									</>
 								)}
 								{experiments.length > 0 && filteredExperiments.length === 0 && (
 									<EmptySearch query={query} />

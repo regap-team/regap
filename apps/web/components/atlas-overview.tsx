@@ -79,17 +79,19 @@ export function AtlasOverview({
 						<div>
 							<BookOpen size={17} />
 							<strong>{papers.length}</strong>
-							<span>Papers</span>
+							<span>{papers.length === 1 ? "Paper" : "Papers"}</span>
 						</div>
 						<div>
 							<Share2 size={17} />
 							<strong>{gaps.length}</strong>
-							<span>Gaps</span>
+							<span>{gaps.length === 1 ? "Gap" : "Gaps"}</span>
 						</div>
 						<div>
 							<FlaskConical size={17} />
 							<strong>{experiments.length}</strong>
-							<span>Experiments</span>
+							<span>
+								{experiments.length === 1 ? "Experiment" : "Experiments"}
+							</span>
 						</div>
 					</div>
 				</header>

@@ -1321,6 +1321,22 @@
 		-webkit-line-clamp: 2;
 	}
 
+	/* Experiment cards collide on a phone: show them as dots, and reveal the
+	   title on hover, focus or selection. */
+	.graph-node.atlas-node--experiment:not(.atlas-node--active):not(:hover):not(
+		:focus-visible
+	) {
+		padding: 6px;
+		border-radius: 999px;
+	}
+
+	.graph-node.atlas-node--experiment:not(.atlas-node--active):not(:hover):not(
+			:focus-visible
+		)
+		.atlas-node-title {
+		display: none;
+	}
+
 	.atlas-node-dot {
 		width: 8px;
 		height: 8px;
