@@ -139,7 +139,8 @@ test("raw passage ids in the rationale become quote excerpts", () => {
 			{
 				title: "T",
 				question: "Q",
-				rationale: "Passage evidence-a shows a gap; evidence-based work is unknown.",
+				rationale:
+					"Passage evidence-a shows a gap; evidence-based work is unknown.",
 				nextStep: "N",
 				evidenceIds: ["evidence-a"],
 			},
