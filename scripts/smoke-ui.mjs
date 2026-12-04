@@ -380,7 +380,9 @@ async function run() {
 		.getByText(/Imported 1 result from .* \(1 already recorded\)/)
 		.waitFor();
 	assert.equal(
-		await page.getByRole("button", { name: "CIFAR-10 test #7" }).count(),
+		await page
+			.getByRole("button", { name: "CIFAR-10 test #7", exact: true })
+			.count(),
 		1,
 	);
 	assert.deepEqual(errors, []);

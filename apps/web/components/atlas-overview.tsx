@@ -18,6 +18,7 @@ type Props = {
 	gaps: Gap[];
 	experiments: Experiment[];
 	savedGapIds: string[];
+	showSamples: boolean;
 	selectedId: string | null;
 	onSelectPaper: (id: string) => void;
 	onSelectGap: (id: string) => void;
@@ -27,11 +28,21 @@ type Props = {
 	onViewLibrary: () => void;
 };
 
+function plural(count: number, noun: string) {
+	return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+/** 0–4 shade: linked papers plus quoted passages, so source-checked gaps read deeper. */
+function evidenceDepth(gap: Gap) {
+	return Math.min(4, gap.sourceIds.length + (gap.evidenceIds?.length ?? 0));
+}
+
 export function AtlasOverview({
 	papers,
 	gaps,
 	experiments,
 	savedGapIds,
+	showSamples,
 	selectedId,
 	onSelectPaper,
 	onSelectGap,
@@ -94,8 +105,10 @@ export function AtlasOverview({
 				/>
 				<footer className="atlas-context-bar">
 					<span>
-						<i /> Illustrative records are labeled as demo data. Connections
-						indicate saved evidence links, not proven novelty.
+						<i />{" "}
+						{showSamples
+							? "Illustrative records are labeled as demo data. Connections indicate saved evidence links, not proven novelty."
+							: "Connections indicate saved evidence links, not proven novelty."}
 					</span>
 					<button type="button" onClick={onViewLibrary}>
 						Browse library <ArrowRight size={14} />
@@ -113,13 +126,17 @@ export function AtlasOverview({
 					<div className="atlas-coverage-number">
 						<strong>{coverage}%</strong>
 						<span>
-							{supported} of {papers.length} papers linked
+							{supported} of {papers.length}{" "}
+							{papers.length === 1 ? "paper" : "papers"} linked
 						</span>
 					</div>
 					<div className="atlas-coverage-track">
 						<span style={{ width: `${String(coverage)}%` }} />
 					</div>
-					<p>{connected} recorded paper–gap connections</p>
+					<p>
+						{connected} recorded paper–gap{" "}
+						{connected === 1 ? "connection" : "connections"}
+					</p>
 				</section>
 
 				<section className="atlas-insight-card">
@@ -133,8 +150,8 @@ export function AtlasOverview({
 							<button
 								type="button"
 								key={gap.id}
-								className={`atlas-heatmap-cell atlas-depth-${Math.min(4, gap.sourceIds.length)}`}
-								title={`${gap.title} — ${gap.sourceIds.length} linked papers`}
+								className={`atlas-heatmap-cell atlas-depth-${evidenceDepth(gap)}`}
+								title={`${gap.title} — ${plural(gap.sourceIds.length, "linked paper")}, ${plural(gap.evidenceIds?.length ?? 0, "quoted passage")}`}
 								aria-label={`Inspect gap: ${gap.title}`}
 								onClick={() => onSelectGap(gap.id)}
 							/>
@@ -144,7 +161,8 @@ export function AtlasOverview({
 						)}
 					</div>
 					<p>
-						{savedGapIds.length} shortlisted of {gaps.length} candidates
+						{savedGapIds.length} shortlisted of {gaps.length}{" "}
+						{gaps.length === 1 ? "candidate" : "candidates"}
 					</p>
 				</section>
 

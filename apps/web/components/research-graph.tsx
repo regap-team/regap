@@ -57,8 +57,15 @@ function hash(value: string) {
 	return h >>> 0;
 }
 
-function place(id: string, index: number, total: number, radius: number) {
-	const angle = (index / Math.max(total, 1)) * Math.PI * 2 - Math.PI / 2;
+function place(
+	id: string,
+	index: number,
+	total: number,
+	radius: number,
+	offset = 0,
+) {
+	const angle =
+		((index + offset) / Math.max(total, 1)) * Math.PI * 2 - Math.PI / 2;
 	const jitter = (hash(id) % 60) - 30;
 	return {
 		x: Math.cos(angle) * (radius + jitter),
@@ -164,7 +171,15 @@ export function ResearchGraph({
 				id: e.id,
 				title: e.title,
 				kind: "experiment" as const,
-				...place(e.id, i, visibleExperiments.length, 95),
+				// Half-step offset keeps experiments off the gap ring's top slot;
+				// the ring widens with count so their label cards do not overlap.
+				...place(
+					e.id,
+					i,
+					visibleExperiments.length,
+					95 + 30 * Math.max(0, visibleExperiments.length - 2),
+					0.5,
+				),
 			})),
 		];
 		const ids = new Set(nodes.map((node) => node.id));

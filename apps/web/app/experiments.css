@@ -162,12 +162,18 @@
 
 .result-condition-label {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
-	gap: 8px;
+	gap: 6px 8px;
+	min-width: 0;
 }
 
 .result-correctness {
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 	padding: 2px 8px;
 	border-radius: 999px;
 	font-size: 10px;
@@ -389,4 +395,48 @@
 	.result-condition {
 		padding: 8px;
 	}
+
+	/* Two columns are ~130px wide here: stack prediction over confidence so
+	   class names such as "automobile" never break mid-word. */
+	.result-condition figcaption {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.result-confidence {
+		text-align: left;
+	}
+
+	.result-prediction strong {
+		overflow-wrap: normal;
+		font-size: 13px;
+	}
+}
+
+/* Sidebar: never let the tip card or footer overlap the quick actions on
+   shorter laptop screens (e.g. 1440×900 projectors). */
+.regap-sidebar {
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	scrollbar-width: none;
+}
+
+.regap-sidebar > * {
+	flex-shrink: 0;
+}
+
+@media (max-height: 940px) {
+	.regap-sidebar .sidebar-feature {
+		display: none;
+	}
+}
+
+/* Long gap titles wrap as left-aligned text with the arrow kept beside them,
+   instead of centring like a button label. */
+.experiment-link {
+	max-width: 100%;
+	text-align: left;
+}
+
+.experiment-link > svg {
+	flex: 0 0 auto;
 }

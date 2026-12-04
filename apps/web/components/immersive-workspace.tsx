@@ -30,6 +30,7 @@ import {
 	Sun,
 	Target,
 	Trash2,
+	Upload,
 	X,
 } from "lucide-react";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
@@ -197,7 +198,8 @@ function GapCard({
 				</span>
 				<span className="gap-source-count">
 					{gap.id.startsWith("gap-custom-") ? "Your candidate · " : ""}
-					{gap.sourceIds.length} linked sources
+					{gap.sourceIds.length} linked{" "}
+					{gap.sourceIds.length === 1 ? "source" : "sources"}
 				</span>
 			</div>
 			<button
@@ -349,11 +351,6 @@ export function ImmersiveWorkspace() {
 		() => [...customGaps, ...visibleSamples.gaps],
 		[customGaps, visibleSamples],
 	);
-	const hiddenSampleCount =
-		demoPapers.length +
-		demoGaps.length -
-		visibleSamples.papers.length -
-		visibleSamples.gaps.length;
 	const normalizedQuery = query.trim().toLowerCase();
 	const filteredPapers = useMemo(() => {
 		return papers
@@ -1039,7 +1036,7 @@ export function ImmersiveWorkspace() {
 							disabled={!dataReady}
 							onClick={() => importRef.current?.click()}
 						>
-							<Download size={19} />
+							<Upload size={19} />
 							<span>Import backup</span>
 						</button>
 						<input
@@ -1130,7 +1127,7 @@ export function ImmersiveWorkspace() {
 									value={query}
 									onChange={(event) => setQuery(event.target.value)}
 									aria-label="Search current section"
-									placeholder="Type a topic, then press Enter"
+									placeholder="Search…"
 									title="Typing filters saved items. Press Enter to search scholarly papers online."
 								/>
 								<span>
@@ -1242,6 +1239,7 @@ export function ImmersiveWorkspace() {
 								gaps={gaps}
 								experiments={experiments}
 								savedGapIds={savedGapIds}
+								showSamples={showSamples}
 								selectedId={inspection?.id ?? null}
 								onSelectPaper={inspectPaper}
 								onSelectGap={inspectGap}
@@ -1257,7 +1255,8 @@ export function ImmersiveWorkspace() {
 								<div className="collection-toolbar">
 									<div>
 										<span className="collection-count">
-											{filteredPapers.length} papers
+											{filteredPapers.length}{" "}
+											{filteredPapers.length === 1 ? "paper" : "papers"}
 										</span>
 										<span className="collection-subtitle">
 											· {customPapers.length} added by you
@@ -1296,8 +1295,10 @@ export function ImmersiveWorkspace() {
 									<CircleHelp size={15} />{" "}
 									{showSamples
 										? "Illustrative papers are clearly labeled."
-										: hiddenSampleCount > 0
-											? "Sample data is hidden. Samples your own records still link to stay visible and labeled."
+										: visibleSamples.papers.length +
+													visibleSamples.gaps.length >
+												0
+											? "Sample data is hidden; samples that your own records still link to stay visible and labeled."
 											: "Sample data is hidden."}{" "}
 									Imported metadata identifies its provider; source passages
 									still need your review.
@@ -1310,7 +1311,8 @@ export function ImmersiveWorkspace() {
 								<div className="collection-toolbar">
 									<div>
 										<span className="collection-count">
-											{filteredGaps.length} candidates
+											{filteredGaps.length}{" "}
+											{filteredGaps.length === 1 ? "candidate" : "candidates"}
 										</span>
 										<span className="collection-subtitle">
 											· {savedGapIds.length} shortlisted
