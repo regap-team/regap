@@ -1,5 +1,5 @@
 # Re:Gap
-
+**Live demo:** https://regap-chi.vercel.app
 **A visual, evidence-first workspace for research discovery.**
 
 Re:Gap helps researchers organize literature, inspect limitations, explore candidate research gaps, and translate research questions into concrete experiment plans. Its interactive perspective graph displays links between papers and gap candidates.
