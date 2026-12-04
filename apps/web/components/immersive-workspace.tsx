@@ -35,6 +35,7 @@ import {
 	Target,
 	Trash2,
 	Upload,
+	Users,
 	X,
 } from "lucide-react";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
@@ -55,6 +56,11 @@ import {
 import { ImportBackupDialog } from "@/components/import-backup-dialog";
 import { PaperSearchDialog } from "@/components/paper-search-dialog";
 import { PdfReader } from "@/components/pdf-reader";
+import {
+	isTeamLink,
+	type TeamLink,
+	TeamSyncDialog,
+} from "@/components/team-sync-dialog";
 import {
 	TraceabilityPipeline,
 	TraceStrip,
@@ -312,6 +318,12 @@ export function ImmersiveWorkspace() {
 	} | null>(null);
 	const [notice, setNotice] = useState<string | null>(null);
 	const [pdfPaperId, setPdfPaperId] = useState<string | null>(null);
+	const [teamLink, setTeamLink] = usePersistentState<TeamLink | null>(
+		"regap:team-link",
+		null,
+		isTeamLink,
+	);
+	const [showTeam, setShowTeam] = useState(false);
 	const [appearance, setAppearance] = usePersistentState<"dark" | "light">(
 		"regap:appearance:v1",
 		"light",
@@ -1163,16 +1175,31 @@ export function ImmersiveWorkspace() {
 							<X size={18} />
 						</button>
 					</div>
-					<div className="workspace-switcher">
-						<div className="workspace-switcher-icon">
-							<Sparkles size={18} />
-						</div>
-						<div>
-							<strong>My research space</strong>
-							<span>Personal workspace</span>
-						</div>
+					<button
+						type="button"
+						className="workspace-switcher"
+						onClick={() => {
+							setMenuOpen(false);
+							setShowTeam(true);
+						}}
+						disabled={!dataReady}
+						title="Team workspace: sign in, create or join a team, and sync"
+					>
+						<span className="workspace-switcher-icon">
+							{teamLink ? <Users size={18} /> : <Sparkles size={18} />}
+						</span>
+						<span className="workspace-switcher-text">
+							<strong>
+								{teamLink ? teamLink.teamName : "My research space"}
+							</strong>
+							<span className="workspace-switcher-sub">
+								{teamLink
+									? "Team workspace · sync"
+									: "Personal · set up team sync"}
+							</span>
+						</span>
 						<ChevronRight size={16} />
-					</div>
+					</button>
 					<p className="sidebar-section-label">WORKSPACE</p>
 					<nav aria-label="Main navigation" className="sidebar-navigation">
 						{navigation.map((item) => {
@@ -1310,7 +1337,7 @@ export function ImmersiveWorkspace() {
 						</div>
 						<div className="topbar-system">
 							<span className="topbar-system-dot" aria-hidden="true" />
-							LOCAL-FIRST / NO SYNC
+							{teamLink ? "LOCAL-FIRST / TEAM SYNC" : "LOCAL-FIRST / NO SYNC"}
 						</div>
 						<div className="topbar-actions">
 							<form
@@ -2222,6 +2249,31 @@ export function ImmersiveWorkspace() {
 						setGapToEdit(null);
 					}}
 					onCreate={createGap}
+				/>
+			)}
+			{showTeam && (
+				<TeamSyncDialog
+					link={teamLink}
+					local={currentRecords}
+					onLinkChange={setTeamLink}
+					onClose={() => setShowTeam(false)}
+					onSynced={(outcome, team) => {
+						setCustomPapers(outcome.workspace.customPapers);
+						setCustomGaps(outcome.workspace.customGaps);
+						setSavedGapIds(outcome.workspace.savedGapIds);
+						setExperiments(outcome.workspace.experiments);
+						const added =
+							outcome.pulled.papers.added +
+							outcome.pulled.gaps.added +
+							outcome.pulled.experiments.added +
+							outcome.pulled.passages.added +
+							outcome.pulled.results.added;
+						setNotice(
+							added
+								? `Synced with ${team.name}: ${describeMerge(outcome.pulled).replace(/^Merged /, "received ")}`
+								: `Synced with ${team.name}. Your changes are saved for the team.`,
+						);
+					}}
 				/>
 			)}
 			{pdfPaperId &&
