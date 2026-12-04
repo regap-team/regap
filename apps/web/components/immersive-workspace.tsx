@@ -46,6 +46,7 @@ import {
 	ExperimentSeries,
 } from "@/components/experiment-series";
 import { GapReviewPanel } from "@/components/gap-review-panel";
+import { ImportBackupDialog } from "@/components/import-backup-dialog";
 import { PaperSearchDialog } from "@/components/paper-search-dialog";
 import {
 	TraceabilityPipeline,
@@ -83,6 +84,11 @@ import type { Evidence, GapReview } from "@/lib/research-models";
 import { buildResearchReport } from "@/lib/research-report";
 import { findDuplicatePaper } from "@/lib/scholarly-search";
 import { buildTraceChains } from "@/lib/traceability";
+import {
+	describeMerge,
+	mergeWorkspaces,
+	type WorkspaceRecords,
+} from "@/lib/workspace-merge";
 
 type View = "overview" | "library" | "gaps" | "experiments" | "trace";
 type Inspection = { kind: "paper" | "gap"; id: string };
@@ -282,6 +288,11 @@ export function ImmersiveWorkspace() {
 	const [showExperimentForm, setShowExperimentForm] = useState(false);
 	const [gapFilter, setGapFilter] = useState<"all" | "saved">("all");
 	const [importError, setImportError] = useState<string | null>(null);
+	const [pendingImport, setPendingImport] = useState<{
+		fileName: string;
+		records: WorkspaceRecords;
+	} | null>(null);
+	const [notice, setNotice] = useState<string | null>(null);
 	const [appearance, setAppearance] = usePersistentState<"dark" | "light">(
 		"regap:appearance:v1",
 		"light",
@@ -902,6 +913,51 @@ export function ImmersiveWorkspace() {
 		window.setTimeout(() => URL.revokeObjectURL(url), 0);
 	}
 
+	function currentRecords(): WorkspaceRecords {
+		return { customPapers, customGaps, savedGapIds, experiments };
+	}
+
+	function applyImport(records: WorkspaceRecords, message: string) {
+		setCustomPapers(records.customPapers);
+		setCustomGaps(records.customGaps);
+		setSavedGapIds(records.savedGapIds);
+		setExperiments(records.experiments);
+		setInspectorOpen(false);
+		setInspection(null);
+		setPendingImport(null);
+		setNotice(message);
+		navigate("overview");
+	}
+
+	function mergePendingImport() {
+		if (!pendingImport) return;
+		try {
+			const { workspace, report } = mergeWorkspaces(
+				currentRecords(),
+				pendingImport.records,
+			);
+			// Re-check every link in the combined workspace before saving it.
+			parseWorkspaceExport(
+				{
+					format: "regap-local-export",
+					version: 3,
+					exportedAt: new Date().toISOString(),
+					...workspace,
+				},
+				demoPapers.map((paper) => paper.id),
+				demoGaps.map((gap) => gap.id),
+			);
+			applyImport(workspace, describeMerge(report));
+		} catch (error) {
+			setPendingImport(null);
+			setImportError(
+				error instanceof Error
+					? `Could not merge this backup: ${error.message}`
+					: "Could not merge this backup.",
+			);
+		}
+	}
+
 	async function importWorkspace(event: React.ChangeEvent<HTMLInputElement>) {
 		const file = event.target.files?.[0];
 		event.target.value = "";
@@ -918,19 +974,19 @@ export function ImmersiveWorkspace() {
 				demoPapers.map((paper) => paper.id),
 				demoGaps.map((gap) => gap.id),
 			);
-			if (
-				!window.confirm(
-					"Replace the papers, research gaps, shortlists, and experiments in this browser with the imported backup? Export your current workspace first if you want to keep it.",
-				)
-			)
-				return;
-			setCustomPapers(imported.customPapers);
-			setCustomGaps(imported.customGaps);
-			setSavedGapIds(imported.savedGapIds);
-			setExperiments(imported.experiments);
-			setInspectorOpen(false);
-			setInspection(null);
-			navigate("overview");
+			const records: WorkspaceRecords = {
+				customPapers: imported.customPapers,
+				customGaps: imported.customGaps,
+				savedGapIds: imported.savedGapIds,
+				experiments: imported.experiments,
+			};
+			const empty =
+				customPapers.length === 0 &&
+				customGaps.length === 0 &&
+				experiments.length === 0 &&
+				savedGapIds.length === 0;
+			if (empty) applyImport(records, "Backup imported.");
+			else setPendingImport({ fileName: file.name, records });
 		} catch (error) {
 			setImportError(
 				error instanceof Error ? error.message : "Could not read this backup.",
@@ -1197,6 +1253,20 @@ export function ImmersiveWorkspace() {
 					</header>
 
 					<main className="regap-main">
+						{notice && (
+							<div className="workspace-notice" role="status">
+								<CheckCircle2 size={16} />
+								<span>{notice}</span>
+								<button
+									type="button"
+									className="icon-button"
+									aria-label="Dismiss notice"
+									onClick={() => setNotice(null)}
+								>
+									<X size={15} />
+								</button>
+							</div>
+						)}
 						<div className="section-heading">
 							<div>
 								<p className="eyebrow">
@@ -1856,6 +1926,21 @@ export function ImmersiveWorkspace() {
 						setGapToEdit(null);
 					}}
 					onCreate={createGap}
+				/>
+			)}
+			{pendingImport && (
+				<ImportBackupDialog
+					fileName={pendingImport.fileName}
+					incoming={pendingImport.records}
+					current={currentRecords()}
+					onMerge={mergePendingImport}
+					onReplace={() =>
+						applyImport(
+							pendingImport.records,
+							"Workspace replaced with the imported backup.",
+						)
+					}
+					onClose={() => setPendingImport(null)}
 				/>
 			)}
 			{paperSearch && (

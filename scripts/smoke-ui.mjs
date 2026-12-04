@@ -347,11 +347,16 @@ async function run() {
 	await page
 		.getByRole("button", { name: "Delete Smoke-tested experiment" })
 		.click();
-	page.once("dialog", (dialog) => dialog.accept());
 	await page
 		.locator('input[aria-label="Select Re:Gap backup JSON"]')
 		.setInputFiles(destination);
-	await page.waitForTimeout(200);
+	// A non-empty workspace asks whether to merge or replace; merging restores
+	// the deleted experiment without touching anything else.
+	await page
+		.getByRole("dialog", { name: "How should this backup be added?" })
+		.getByRole("button", { name: /Merge into my workspace/ })
+		.click();
+	await page.getByText(/Merged 1 new experiment, 1 result\./).waitFor();
 	await clickNav(page, "Experiments");
 	assert.equal(
 		await page

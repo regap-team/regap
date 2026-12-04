@@ -2305,3 +2305,120 @@
 	line-height: 1.6;
 	overflow-wrap: anywhere;
 }
+
+/* Status banner for workspace-level actions (import, merge, sync). */
+.workspace-notice {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin-bottom: 18px;
+	padding: 8px 8px 8px 14px;
+	border: 1px solid var(--rg-border);
+	border-left: 3px solid var(--rg-cyan);
+	border-radius: 12px;
+	background: var(--rg-surface);
+	color: var(--rg-text);
+	font-size: 12px;
+}
+
+.workspace-notice > svg {
+	flex: 0 0 auto;
+	color: var(--rg-cyan);
+}
+
+.workspace-notice > span {
+	flex: 1 1 auto;
+}
+
+.workspace-notice .icon-button {
+	width: 28px;
+	height: 28px;
+}
+
+/* Import backup: merge or replace. */
+.import-modal {
+	width: min(100%, 620px);
+}
+
+.import-compare {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 10px;
+	margin: 4px 0 16px;
+}
+
+.import-compare > div {
+	padding: 12px;
+	border: 1px solid var(--rg-border);
+	border-radius: 10px;
+	background: var(--rg-surface-raised);
+}
+
+.import-compare dt {
+	color: var(--rg-muted);
+	font-size: 10px;
+	font-weight: 650;
+	overflow-wrap: anywhere;
+}
+
+.import-compare dd {
+	margin: 5px 0 0;
+	color: var(--rg-text);
+	font-size: 12px;
+	line-height: 1.6;
+}
+
+.import-choices {
+	display: grid;
+	gap: 10px;
+}
+
+.import-choice {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+	padding: 14px;
+	border: 1px solid var(--rg-border);
+	border-radius: 12px;
+	background: transparent;
+	color: var(--rg-text);
+	text-align: left;
+	cursor: pointer;
+}
+
+.import-choice:hover,
+.import-choice:focus-visible {
+	border-color: var(--rg-purple);
+	background: var(--rg-hover);
+}
+
+.import-choice > svg {
+	flex: 0 0 auto;
+	margin-top: 2px;
+	color: var(--rg-purple);
+}
+
+.import-choice > span {
+	display: grid;
+	gap: 4px;
+}
+
+.import-choice strong {
+	font-size: 13px;
+}
+
+.import-choice small {
+	color: var(--rg-secondary);
+	font-size: 11px;
+	line-height: 1.55;
+}
+
+.import-choice--danger > svg {
+	color: var(--rg-peach);
+}
+
+@media (max-width: 560px) {
+	.import-compare {
+		grid-template-columns: 1fr;
+	}
+}
