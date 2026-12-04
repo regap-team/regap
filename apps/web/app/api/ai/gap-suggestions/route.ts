@@ -8,6 +8,7 @@ import {
 	MAX_SUGGESTIONS,
 	type QuoteInput,
 } from "@/lib/gap-suggestions";
+import { GeminiError, geminiModel, suggestWithGemini } from "@/lib/gemini";
 
 export const maxDuration = 120;
 
@@ -58,9 +59,19 @@ function error(message: string, status: number) {
 	return Response.json({ error: message }, { status });
 }
 
-/** Whether AI suggestions are available on this deployment. */
+type Provider = "gemini" | "anthropic";
+
+/** Gemini first (has a free tier), then Anthropic, else none (keyword mode). */
+function provider(): Provider | null {
+	if (process.env.GEMINI_API_KEY?.trim()) return "gemini";
+	if (process.env.ANTHROPIC_API_KEY?.trim()) return "anthropic";
+	return null;
+}
+
+/** Whether AI suggestions are available on this deployment, and from whom. */
 export function GET() {
-	return Response.json({ configured: Boolean(process.env.ANTHROPIC_API_KEY) });
+	const active = provider();
+	return Response.json({ configured: active !== null, provider: active });
 }
 
 export async function POST(request: Request) {
@@ -71,8 +82,8 @@ export async function POST(request: Request) {
 		return error("Cross-site requests are not allowed.", 403);
 	if (request.headers.get("x-regap-client") !== "1")
 		return error("Missing client header.", 400);
-	if (!process.env.ANTHROPIC_API_KEY)
-		return error("AI suggestions are not set up on this site.", 503);
+	const active = provider();
+	if (!active) return error("AI suggestions are not set up on this site.", 503);
 	if (rateLimited(request))
 		return error(
 			"Too many suggestion requests. Try again in a few minutes.",
@@ -96,6 +107,36 @@ export async function POST(request: Request) {
 		return error("The request body is not valid JSON.", 400);
 	}
 
+	const prompt = `Saved passages:\n${JSON.stringify(quotes, null, 1)}`;
+
+	if (active === "gemini") {
+		try {
+			const result = await suggestWithGemini({
+				apiKey: process.env.GEMINI_API_KEY?.trim() ?? "",
+				model: geminiModel(process.env),
+				system: `${SYSTEM}\n\nReply with JSON only, in the form {"suggestions": [...]}.`,
+				prompt,
+				signal: AbortSignal.timeout(110_000),
+			});
+			return Response.json({
+				suggestions: groundSuggestions(result.suggestions, quotes),
+				model: result.model,
+			});
+		} catch (failure) {
+			if (failure instanceof GeminiError) {
+				const status = {
+					auth: 503,
+					rate: 429,
+					blocked: 422,
+					unreadable: 502,
+					unavailable: 502,
+				}[failure.kind];
+				return error(failure.message, status);
+			}
+			return error("AI suggestions failed. Please try again.", 502);
+		}
+	}
+
 	const client = new Anthropic();
 	try {
 		const response = await client.beta.messages.parse({
@@ -111,7 +152,7 @@ export async function POST(request: Request) {
 			messages: [
 				{
 					role: "user",
-					content: `Saved passages:\n${JSON.stringify(quotes, null, 1)}`,
+					content: prompt,
 				},
 			],
 		});
