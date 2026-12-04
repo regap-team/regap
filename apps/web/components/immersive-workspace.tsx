@@ -18,6 +18,7 @@ import {
 	EyeOff,
 	FileSearch,
 	FileText,
+	FileUp,
 	FlaskConical,
 	FolderSearch,
 	GitCommitHorizontal,
@@ -25,8 +26,10 @@ import {
 	Menu,
 	Moon,
 	MoreHorizontal,
+	Network,
 	PanelRightClose,
 	PanelRightOpen,
+	Pencil,
 	Plus,
 	Printer,
 	Search,
@@ -48,14 +51,21 @@ import {
 	buildExperimentSeries,
 	ExperimentSeries,
 } from "@/components/experiment-series";
+import { GapDiscussion } from "@/components/gap-discussion";
 import { GapReviewPanel } from "@/components/gap-review-panel";
+import { GapSuggestionsDialog } from "@/components/gap-suggestions-dialog";
 import {
 	flattenResults,
 	GlobalSearchResults,
 } from "@/components/global-search-results";
 import { ImportBackupDialog } from "@/components/import-backup-dialog";
+import {
+	ImportRunsDialog,
+	type RunImport,
+} from "@/components/import-runs-dialog";
 import { PaperSearchDialog } from "@/components/paper-search-dialog";
 import { PdfReader } from "@/components/pdf-reader";
+import { RelatedPapersDialog } from "@/components/related-papers-dialog";
 import {
 	isTeamLink,
 	type TeamLink,
@@ -65,6 +75,7 @@ import {
 	TraceabilityPipeline,
 	TraceStrip,
 } from "@/components/traceability-pipeline";
+import { VersionHistory } from "@/components/version-history";
 import { useModalFocus } from "@/hooks/use-modal-focus";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { papersToBibtex } from "@/lib/citations";
@@ -87,6 +98,7 @@ import {
 	isPaperList,
 	isSavedIdList,
 	isUserPaper,
+	MAX_RESULTS_PER_EXPERIMENT,
 	paperSourceUrl,
 	parseWorkspaceExport,
 	selectVisibleSamples,
@@ -94,17 +106,37 @@ import {
 	WORKSPACE_EXPORT_VERSION,
 	type WorkspaceExport,
 } from "@/lib/research-data";
-import type { Evidence, GapReview } from "@/lib/research-models";
+import type {
+	Evidence,
+	GapComment,
+	GapReview,
+	GapVersion,
+} from "@/lib/research-models";
 import { buildResearchReport } from "@/lib/research-report";
+import { runTitle } from "@/lib/results-import";
 import { findDuplicatePaper } from "@/lib/scholarly-search";
 import { buildTraceReportHtml } from "@/lib/trace-report";
 import { buildTraceChains } from "@/lib/traceability";
+import {
+	diffExperimentSnapshots,
+	diffGapSnapshots,
+	type ExperimentVersion,
+	isGapComment,
+	MAX_COMMENTS,
+	restoreGapVersion,
+	withExperimentVersion,
+	withGapVersion,
+} from "@/lib/version-history";
 import {
 	describeMerge,
 	mergeWorkspaces,
 	type WorkspaceRecords,
 } from "@/lib/workspace-merge";
 import { type SearchHit, searchWorkspace } from "@/lib/workspace-search";
+
+function isDisplayName(value: unknown): value is string {
+	return typeof value === "string" && value.length <= 80;
+}
 
 type View = "overview" | "library" | "gaps" | "experiments" | "trace";
 type Inspection = { kind: "paper" | "gap"; id: string };
@@ -302,6 +334,12 @@ export function ImmersiveWorkspace() {
 	const [showAddGap, setShowAddGap] = useState(false);
 	const [gapToEdit, setGapToEdit] = useState<Gap | null>(null);
 	const [showExperimentForm, setShowExperimentForm] = useState(false);
+	const [showImportRuns, setShowImportRuns] = useState(false);
+	const [showSuggestions, setShowSuggestions] = useState(false);
+	const [gapDraft, setGapDraft] = useState<Partial<Gap> | null>(null);
+	const [editingExperimentId, setEditingExperimentId] = useState<string | null>(
+		null,
+	);
 	const [gapFilter, setGapFilter] = useState<
 		"all" | "saved" | "traced" | "needs-evidence"
 	>("all");
@@ -318,12 +356,18 @@ export function ImmersiveWorkspace() {
 	} | null>(null);
 	const [notice, setNotice] = useState<string | null>(null);
 	const [pdfPaperId, setPdfPaperId] = useState<string | null>(null);
+	const [relatedPaper, setRelatedPaper] = useState<Paper | null>(null);
 	const [teamLink, setTeamLink] = usePersistentState<TeamLink | null>(
 		"regap:team-link",
 		null,
 		isTeamLink,
 	);
 	const [showTeam, setShowTeam] = useState(false);
+	const [displayName, setDisplayName] = usePersistentState<string>(
+		"regap:display-name",
+		"",
+		isDisplayName,
+	);
 	const [appearance, setAppearance] = usePersistentState<"dark" | "light">(
 		"regap:appearance:v1",
 		"light",
@@ -643,13 +687,17 @@ export function ImmersiveWorkspace() {
 			);
 			return;
 		}
-		setCustomGaps((previous) =>
-			previous.some((item) => item.id === gap.id)
-				? previous.map((item) => (item.id === gap.id ? gap : item))
-				: [gap, ...previous],
-		);
+		const author = displayName.trim() || undefined;
+		setCustomGaps((previous) => {
+			const existing = previous.find((item) => item.id === gap.id);
+			const versioned = withGapVersion(existing, gap, { author });
+			return existing
+				? previous.map((item) => (item.id === gap.id ? versioned : item))
+				: [versioned, ...previous];
+		});
 		setShowAddGap(false);
 		setGapToEdit(null);
+		setGapDraft(null);
 		navigate("gaps");
 		inspectGap(gap.id);
 	}
@@ -765,6 +813,56 @@ export function ImmersiveWorkspace() {
 			setSavedGapIds((previous) => previous.filter((id) => id !== gapId));
 	}
 
+	function postGapComment(gapId: string, comment: GapComment) {
+		if (!dataReady || !isGapComment(comment)) return;
+		setCustomGaps((previous) =>
+			previous.map((gap) =>
+				gap.id === gapId && (gap.comments?.length ?? 0) < MAX_COMMENTS
+					? { ...gap, comments: [...(gap.comments ?? []), comment] }
+					: gap,
+			),
+		);
+	}
+
+	function restoreGap(gapId: string, version: GapVersion) {
+		const gap = customGaps.find((item) => item.id === gapId);
+		if (!gap || !dataReady) return;
+		if (
+			!window.confirm(
+				`Restore the version saved ${formatDate(version.savedAt)}? The current wording stays in the history.`,
+			)
+		)
+			return;
+		const restoredSources = version.snapshot.sourceIds.filter((id) =>
+			allPapers.some((paper) => paper.id === id),
+		);
+		const restored = restoreGapVersion(gap, version, {
+			paperIds: new Set(allPapers.map((paper) => paper.id)),
+			evidenceIdsForPapers: new Set(
+				allPapers
+					.filter((paper) =>
+						(restoredSources.length ? restoredSources : gap.sourceIds).includes(
+							paper.id,
+						),
+					)
+					.flatMap((paper) => (paper.evidence ?? []).map((item) => item.id)),
+			),
+		});
+		setCustomGaps((previous) =>
+			previous.map((item) =>
+				item.id === gapId
+					? withGapVersion(item, restored, {
+							author: displayName.trim() || undefined,
+							summary: `Restored the version from ${formatDate(version.savedAt)}`,
+						})
+					: item,
+			),
+		);
+		setNotice(
+			"Version restored. Its earlier review and approvals no longer apply.",
+		);
+	}
+
 	function deleteGap(id: string) {
 		const gap = customGaps.find((item) => item.id === id);
 		if (!gap) return;
@@ -798,7 +896,134 @@ export function ImmersiveWorkspace() {
 		setExperimentHypothesis("");
 		setExperimentBaseline("");
 		setExperimentMetric("");
+		setEditingExperimentId(null);
 		setShowExperimentForm(true);
+	}
+
+	function editExperiment(experiment: Experiment) {
+		setExperimentGapId(experiment.gapId);
+		setExperimentTitle(experiment.title);
+		setExperimentHypothesis(experiment.hypothesis);
+		setExperimentBaseline(experiment.baseline);
+		setExperimentMetric(experiment.metric);
+		setEditingExperimentId(experiment.id);
+		setShowExperimentForm(true);
+	}
+
+	/** Apply a change to one experiment and record it as a new version. */
+	function changeExperiment(
+		id: string,
+		change: (experiment: Experiment) => Experiment,
+		summary?: string,
+	) {
+		const author = displayName.trim() || undefined;
+		setExperiments((previous) =>
+			previous.map((experiment) =>
+				experiment.id === id
+					? withExperimentVersion(experiment, change(experiment), {
+							author,
+							summary,
+						})
+					: experiment,
+			),
+		);
+	}
+
+	/** Create (or top up) one experiment per imported run. Returns an error message or null. */
+	function importRuns(request: RunImport): string | null {
+		if (!dataReady) return "The workspace is still loading.";
+		const gap = allGaps.find((item) => item.id === request.gapId);
+		if (!gap) return "Choose a gap for these runs.";
+		if (currentGapReview(gap)?.decision === "reject")
+			return "This gap was rejected. Revise and review it before adding experiments.";
+		const author = displayName.trim() || undefined;
+		const now = new Date().toISOString();
+		let next = [...experiments];
+		let created = 0;
+		let added = 0;
+		for (const run of request.runs) {
+			const title = runTitle(run);
+			const existing = next.find(
+				(item) => item.gapId === gap.id && item.title === title,
+			);
+			if (existing) {
+				const known = new Set((existing.results ?? []).map((r) => r.id));
+				const fresh = run.results
+					.filter((result) => !known.has(result.id))
+					.slice(
+						0,
+						MAX_RESULTS_PER_EXPERIMENT - (existing.results?.length ?? 0),
+					);
+				if (!fresh.length) continue;
+				added += fresh.length;
+				next = next.map((item) =>
+					item.id === existing.id
+						? withExperimentVersion(
+								item,
+								{ ...item, results: [...(item.results ?? []), ...fresh] },
+								{
+									author,
+									summary: `Imported ${fresh.length} results from ${request.source}`,
+								},
+							)
+						: item,
+				);
+				continue;
+			}
+			created += 1;
+			added += run.results.length;
+			next = [
+				withExperimentVersion(
+					undefined,
+					{
+						id: `experiment-${crypto.randomUUID()}`,
+						gapId: gap.id,
+						title,
+						hypothesis: request.hypothesis,
+						baseline: request.baseline,
+						metric: request.metric,
+						status: "complete",
+						createdAt: now,
+						results: run.results,
+					},
+					{ author, summary: `Imported from ${request.source}` },
+				),
+				...next,
+			];
+		}
+		if (next.length > 2000) return "The local experiment collection is full.";
+		if (JSON.stringify(next).length > 3_500_000)
+			return "These runs do not fit in this browser's storage. Import fewer runs or remove some heatmaps.";
+		setExperiments(next);
+		setShowImportRuns(false);
+		navigate("experiments");
+		setNotice(
+			created || added
+				? `Imported ${added} result${added === 1 ? "" : "s"}${created ? ` into ${created} new experiment${created === 1 ? "" : "s"}` : " into existing experiments"}.`
+				: "Nothing new: every sample in these files is already recorded.",
+		);
+		return null;
+	}
+
+	function restoreExperiment(id: string, version: ExperimentVersion) {
+		if (
+			!window.confirm(
+				`Restore the plan saved ${formatDate(version.savedAt)}? Recorded results are kept.`,
+			)
+		)
+			return;
+		changeExperiment(
+			id,
+			(experiment) => ({
+				...experiment,
+				title: version.snapshot.title,
+				hypothesis: version.snapshot.hypothesis,
+				baseline: version.snapshot.baseline,
+				metric: version.snapshot.metric,
+				status: version.snapshot.status,
+			}),
+			`Restored the plan from ${formatDate(version.savedAt)}`,
+		);
 	}
 
 	function addPaper(event: FormEvent<HTMLFormElement>) {
@@ -902,6 +1127,19 @@ export function ImmersiveWorkspace() {
 			)
 		)
 			return;
+		if (editingExperimentId) {
+			changeExperiment(editingExperimentId, (experiment) => ({
+				...experiment,
+				gapId: experimentGapId,
+				title: experimentTitle.trim(),
+				hypothesis: experimentHypothesis.trim(),
+				baseline: experimentBaseline.trim(),
+				metric: experimentMetric.trim(),
+			}));
+			setEditingExperimentId(null);
+			setShowExperimentForm(false);
+			return;
+		}
 		const experiment: Experiment = {
 			id: `experiment-${crypto.randomUUID()}`,
 			gapId: experimentGapId,
@@ -912,24 +1150,32 @@ export function ImmersiveWorkspace() {
 			status: "planned",
 			createdAt: new Date().toISOString(),
 		};
-		setExperiments((previous) => [experiment, ...previous]);
+		setExperiments((previous) => [
+			withExperimentVersion(undefined, experiment, {
+				author: displayName.trim() || undefined,
+			}),
+			...previous,
+		]);
 		setShowExperimentForm(false);
 		navigate("experiments");
 	}
 
 	function updateExperimentStatus(id: string, status: ExperimentStatus) {
-		setExperiments((previous) =>
-			previous.map((experiment) =>
-				experiment.id === id ? { ...experiment, status } : experiment,
-			),
-		);
+		changeExperiment(id, (experiment) => ({ ...experiment, status }));
 	}
 
 	/** Returns false when the result would push saved experiments past a safe localStorage size. */
 	function addExperimentResult(experimentId: string, result: ExperimentResult) {
 		const next = experiments.map((experiment) =>
 			experiment.id === experimentId
-				? { ...experiment, results: [...(experiment.results ?? []), result] }
+				? withExperimentVersion(
+						experiment,
+						{ ...experiment, results: [...(experiment.results ?? []), result] },
+						{
+							author: displayName.trim() || undefined,
+							summary: `Recorded result ${result.sampleId}`,
+						},
+					)
 				: experiment,
 		);
 		// localStorage commonly allows ~5M UTF-16 characters per origin, shared by all keys.
@@ -941,13 +1187,21 @@ export function ImmersiveWorkspace() {
 	function importExperimentResults(
 		experimentId: string,
 		results: ExperimentResult[],
+		source?: string,
 	) {
 		const next = experiments.map((experiment) =>
 			experiment.id === experimentId
-				? {
-						...experiment,
-						results: [...(experiment.results ?? []), ...results],
-					}
+				? withExperimentVersion(
+						experiment,
+						{
+							...experiment,
+							results: [...(experiment.results ?? []), ...results],
+						},
+						{
+							author: displayName.trim() || undefined,
+							summary: `Imported ${results.length} result${results.length === 1 ? "" : "s"}${source ? ` from ${source}` : ""}`,
+						},
+					)
 				: experiment,
 		);
 		if (JSON.stringify(next).length > 3_500_000) return false;
@@ -956,17 +1210,18 @@ export function ImmersiveWorkspace() {
 	}
 
 	function removeExperimentResult(experimentId: string, resultId: string) {
-		setExperiments((previous) =>
-			previous.map((experiment) =>
-				experiment.id === experimentId
-					? {
-							...experiment,
-							results: (experiment.results ?? []).filter(
-								(result) => result.id !== resultId,
-							),
-						}
-					: experiment,
-			),
+		const removed = experiments
+			.find((experiment) => experiment.id === experimentId)
+			?.results?.find((result) => result.id === resultId);
+		changeExperiment(
+			experimentId,
+			(experiment) => ({
+				...experiment,
+				results: (experiment.results ?? []).filter(
+					(result) => result.id !== resultId,
+				),
+			}),
+			removed ? `Removed result ${removed.sampleId}` : undefined,
 		);
 	}
 
@@ -1656,6 +1911,15 @@ export function ImmersiveWorkspace() {
 											· {savedGapIds.length} shortlisted
 										</span>
 									</div>
+									<button
+										type="button"
+										className="ghost-button toolbar-action"
+										disabled={!dataReady}
+										onClick={() => setShowSuggestions(true)}
+										title="Propose candidate gaps from the passages saved on your papers"
+									>
+										<Sparkles size={15} /> Suggest gaps
+									</button>
 									<fieldset
 										className="gap-filter-controls"
 										aria-label="Filter gaps"
@@ -1813,9 +2077,15 @@ export function ImmersiveWorkspace() {
 											· saved locally in this browser
 										</span>
 									</div>
-									<span className="collection-caption">
-										<Target size={15} /> Hypothesis → Baseline → Metric
-									</span>
+									<button
+										type="button"
+										className="ghost-button toolbar-action"
+										disabled={!dataReady || gaps.length === 0}
+										onClick={() => setShowImportRuns(true)}
+										title="Create experiments from the results files an experiment script wrote"
+									>
+										<FileUp size={15} /> Import runs
+									</button>
 								</div>
 								{experiments.length === 0 && !normalizedQuery ? (
 									<div className="experiment-empty">
@@ -1829,13 +2099,23 @@ export function ImmersiveWorkspace() {
 											choose the baseline you will compare against, and decide
 											how you will measure the result.
 										</p>
-										<button
-											type="button"
-											className="primary-button"
-											onClick={() => startExperiment()}
-										>
-											Create your first experiment <ArrowRight size={17} />
-										</button>
+										<div className="experiment-empty-actions">
+											<button
+												type="button"
+												className="primary-button"
+												onClick={() => startExperiment()}
+											>
+												Create your first experiment <ArrowRight size={17} />
+											</button>
+											<button
+												type="button"
+												className="ghost-button"
+												disabled={gaps.length === 0}
+												onClick={() => setShowImportRuns(true)}
+											>
+												<FileUp size={15} /> Import runs from results files
+											</button>
+										</div>
 									</div>
 								) : (
 									<>
@@ -1970,11 +2250,31 @@ export function ImmersiveWorkspace() {
 																		<p>{experiment.metric}</p>
 																	</div>
 																</div>
+																<button
+																	type="button"
+																	className="ghost-button experiment-edit"
+																	onClick={() => editExperiment(experiment)}
+																>
+																	<Pencil size={14} /> Edit plan
+																</button>
 																<ExperimentResults
 																	experiment={experiment}
 																	onAddResult={addExperimentResult}
 																	onImportResults={importExperimentResults}
 																	onRemoveResult={removeExperimentResult}
+																/>
+																<VersionHistory
+																	label="Plan history"
+																	versions={experiment.history ?? []}
+																	diff={(before, after) =>
+																		diffExperimentSnapshots(
+																			before.snapshot,
+																			after.snapshot,
+																		)
+																	}
+																	onRestore={(version) =>
+																		restoreExperiment(experiment.id, version)
+																	}
 																/>
 															</div>
 														)}
@@ -2074,6 +2374,15 @@ export function ImmersiveWorkspace() {
 										onClick={() => setPdfPaperId(selectedPaper.id)}
 									>
 										<FileText size={16} /> Open PDF reader
+									</button>
+								)}
+								{isUserPaper(selectedPaper) && (
+									<button
+										type="button"
+										className="ghost-button pdf-open-button"
+										onClick={() => setRelatedPaper(selectedPaper)}
+									>
+										<Network size={16} /> Find related papers
 									</button>
 								)}
 								{isUserPaper(selectedPaper) && (
@@ -2197,6 +2506,28 @@ export function ImmersiveWorkspace() {
 										}
 									/>
 								)}
+								{selectedGap.id.startsWith("gap-custom-") && (
+									<GapDiscussion
+										key={`discussion-${selectedGap.id}`}
+										gap={selectedGap}
+										displayName={displayName}
+										onDisplayNameChange={setDisplayName}
+										onPost={(comment) =>
+											postGapComment(selectedGap.id, comment)
+										}
+										synced={teamLink !== null}
+									/>
+								)}
+								{selectedGap.id.startsWith("gap-custom-") && (
+									<VersionHistory
+										label="Version history"
+										versions={selectedGap.history ?? []}
+										diff={(before, after) =>
+											diffGapSnapshots(before.snapshot, after.snapshot)
+										}
+										onRestore={(version) => restoreGap(selectedGap.id, version)}
+									/>
+								)}
 								<button
 									type="button"
 									className="primary-button inspector-primary"
@@ -2239,16 +2570,54 @@ export function ImmersiveWorkspace() {
 				)}
 			</div>
 
+			{showSuggestions && (
+				<GapSuggestionsDialog
+					papers={customPapers}
+					onUse={(suggestion) => {
+						setGapToEdit(null);
+						setGapDraft({
+							title: suggestion.title,
+							description: suggestion.question,
+							nextStep: suggestion.nextStep,
+							sourceIds: suggestion.paperIds,
+							evidenceIds: suggestion.evidenceIds,
+						});
+						setShowSuggestions(false);
+						setShowAddGap(true);
+					}}
+					onClose={() => setShowSuggestions(false)}
+				/>
+			)}
 			{showAddGap && (
 				<AddGapDialog
-					key={gapToEdit?.id ?? "new"}
+					key={gapToEdit?.id ?? (gapDraft ? "draft" : "new")}
 					initialGap={gapToEdit}
+					draft={gapDraft}
 					papers={papers}
 					onClose={() => {
 						setShowAddGap(false);
 						setGapToEdit(null);
+						setGapDraft(null);
 					}}
 					onCreate={createGap}
+				/>
+			)}
+			{relatedPaper && (
+				<RelatedPapersDialog
+					paper={relatedPaper}
+					papers={allPapers}
+					onImport={importScholarlyPaper}
+					onClose={() => setRelatedPaper(null)}
+				/>
+			)}
+			{showImportRuns && (
+				<ImportRunsDialog
+					gaps={gaps.filter(
+						(gap) => currentGapReview(gap)?.decision !== "reject",
+					)}
+					initialGapId={shortlistedGaps[0]?.id}
+					onImport={importRuns}
+					onClose={() => setShowImportRuns(false)}
 				/>
 			)}
 			{showTeam && (
@@ -2451,7 +2820,11 @@ export function ImmersiveWorkspace() {
 						<div className="modal-head">
 							<div>
 								<span className="eyebrow">MAKE IT TESTABLE</span>
-								<h2 id="experiment-heading">Plan an experiment</h2>
+								<h2 id="experiment-heading">
+									{editingExperimentId
+										? "Edit experiment plan"
+										: "Plan an experiment"}
+								</h2>
 							</div>
 							<button
 								type="button"
@@ -2540,7 +2913,10 @@ export function ImmersiveWorkspace() {
 									Cancel
 								</button>
 								<button type="submit" className="primary-button">
-									<CheckCircle2 size={17} /> Save experiment plan
+									<CheckCircle2 size={17} />{" "}
+									{editingExperimentId
+										? "Save changes"
+										: "Save experiment plan"}
 								</button>
 							</div>
 						</form>

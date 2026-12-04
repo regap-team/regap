@@ -4,7 +4,7 @@
 
 Re:Gap helps researchers organize literature, inspect limitations, explore candidate research gaps, and translate research questions into concrete experiment plans. Its interactive perspective graph displays links between papers and gap candidates.
 
-> **Scope:** Re:Gap supports real scholarly search/import and a human-reviewed evidence workflow. Bundled examples are fictional, labeled and hidden by default (use **Show sample data** to bring them back). Metadata retrieval does not verify scientific claims; source passages and gap decisions need human review. Records stay in this browser unless you export them or turn on optional team sync. PDFs are read in the browser; there is no automatic AI analysis of papers.
+> **Scope:** Re:Gap supports real scholarly search/import and a human-reviewed evidence workflow. Bundled examples are fictional, labeled and hidden by default (use **Show sample data** to bring them back). Metadata retrieval does not verify scientific claims; source passages and gap decisions need human review. Records stay in this browser unless you export them or turn on optional team sync. PDFs are read in the browser. Optional AI gap suggestions only cite passages you saved, and you confirm every gap yourself.
 
 ## What works
 
@@ -22,6 +22,11 @@ Re:Gap helps researchers organize literature, inspect limitations, explore candi
 - **BibTeX and trace report:** **BibTeX** in the library downloads `regap-references.bib` for your real papers. **Print report** in the trace view opens a printable traceability report (paper → passage → gap → experiment → results) that can be saved as PDF.
 - **Merge on import:** **Import backup** asks whether to merge the backup into the current workspace (records are combined by ID and nothing is deleted) or replace it.
 - **Team sync (optional):** When the deployment has a database configured, teammates can create accounts, create or join a team with a join code, and sync a shared team workspace. Sync merges both sides and never deletes records. Without the database the app works exactly as before, offline and local-first.
+- **AI gap suggestions:** **Suggest gaps** in the gap explorer reads the passages saved on your papers and proposes candidate gaps. Every suggestion cites your own saved quotes (suggestions citing anything else are dropped), and nothing is saved until you open it in the normal gap form, edit it and create it. With `ANTHROPIC_API_KEY` set on the server it uses an AI model; without a key it falls back to offline keyword matching (shared limitations across papers, explicit open problems and testable assumptions).
+- **Related papers:** **Find related papers** on a paper follows its citations through OpenAlex: what it cites, what cites it and similar work, ranked by citation count, each importable in one click. Without OpenAlex it falls back to the Crossref reference list when the paper has a DOI.
+- **Import experiment runs:** **Import runs** in Experiments reads the files an experiment script writes (the `results-*.json` files from `experiments/fgsm-gradcam`, or any CSV with one row per sample; a template is included) and creates one experiment per attack and ε. Re-importing the same files only adds new samples. **Import results** on an experiment also accepts several JSON or CSV files at once.
+- **Team review:** Candidate gaps have a discussion thread with comments, **Approve** and **Request changes**. Approvals apply to the current wording and clear when the gap is edited. Threads sync with the team workspace.
+- **Version history:** Every edit to a gap or experiment plan (including status changes and imported results) is saved as a version with author and time. Compare any version with the one before it and restore an older one; restoring keeps the newer versions in the history.
 - **Usability:** Dark/light theme, responsive navigation, keyboard search (**⌘/Ctrl + K** or **/**), draggable graph with keyboard rotation (arrow keys while a graph control is focused), reduced-motion support, and validated JSON export/import of locally stored user data.
 
 All interactive state is stored in browser `localStorage` (per browser/device) first. Team sync, when configured, copies it to a shared team workspace on the server on request. Exported JSON can be re-imported using **Import backup**. Import validates the version and linked records, then asks whether to merge or replace. It includes custom papers, custom candidate gaps, shortlists, and experiment plans.
@@ -85,6 +90,10 @@ Team sync needs a Redis database reachable over REST (Upstash) and a session sec
 
 Passwords are hashed with scrypt, sessions use a signed httpOnly cookie, and write requests must come from the same site. A team workspace is limited to about 4 MB, so large Grad-CAM image sets may need to stay local. To try sync locally without a database run `REGAP_DEV_MEMORY_STORE=1 pnpm --filter web dev` (data is lost when the server stops; never used in production).
 
+### AI suggestions configuration
+
+Add `ANTHROPIC_API_KEY` as a server environment variable (Vercel → Project → Settings → Environment Variables, then redeploy) to turn on **Suggest with AI**. The default model is `claude-opus-5-5`; set `REGAP_AI_MODEL` to use another. Only the saved passages you ask about are sent, requests are rate-limited per visitor, and the key never reaches the browser. Without a key the button is disabled and keyword suggestions still work offline.
+
 ## Deploy on your own domain
 
 The app has no hardcoded hostnames.
@@ -143,7 +152,7 @@ For a manual release check, see [the acceptance checklist](docs/FRONTEND_QA.md).
 
 1. Evaluate the core workflow on 10–20 real papers with manually checked evidence and known counterexamples.
 2. Add team roles, per-record history and live updates on top of the shared team workspace.
-3. Evaluate any AI assistance for passage suggestions against reviewed sources in the PDF reader.
+3. Evaluate the AI gap suggestions against gaps reviewers confirmed or rejected, and measure how often they hold up.
 4. Build novelty-check workflows that actively search for contradicting related work, with confidence justified by sources.
 5. Extend unit and end-to-end coverage (accessibility audits, team sync in CI) before a production launch.
 

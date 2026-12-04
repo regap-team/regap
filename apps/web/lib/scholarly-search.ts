@@ -219,7 +219,7 @@ export function normalizeCrossrefWork(
 	};
 }
 
-async function providerJson(
+export async function providerJson(
 	url: URL,
 	provider: string,
 	fetcher: typeof fetch,
@@ -254,7 +254,7 @@ async function providerJson(
 	}
 }
 
-function uniquePapers(
+export function uniquePapers(
 	values: unknown[],
 	normalize: (value: unknown, date: string) => Paper | null,
 ): Paper[] {

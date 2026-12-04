@@ -11,6 +11,8 @@ type AddGapDialogProps = {
 	onClose: () => void;
 	onCreate: (gap: Gap) => void;
 	initialGap?: Gap | null;
+	/** Prefilled values for a new gap, e.g. from a suggestion. */
+	draft?: Partial<Gap> | null;
 };
 
 export function AddGapDialog({
@@ -18,15 +20,15 @@ export function AddGapDialog({
 	onClose,
 	onCreate,
 	initialGap,
+	draft,
 }: AddGapDialogProps) {
-	const [title, setTitle] = useState(initialGap?.title ?? "");
-	const [description, setDescription] = useState(initialGap?.description ?? "");
-	const [nextStep, setNextStep] = useState(initialGap?.nextStep ?? "");
-	const [sourceIds, setSourceIds] = useState<string[]>(
-		initialGap?.sourceIds ?? [],
-	);
+	const start = initialGap ?? draft ?? null;
+	const [title, setTitle] = useState(start?.title ?? "");
+	const [description, setDescription] = useState(start?.description ?? "");
+	const [nextStep, setNextStep] = useState(start?.nextStep ?? "");
+	const [sourceIds, setSourceIds] = useState<string[]>(start?.sourceIds ?? []);
 	const [evidenceIds, setEvidenceIds] = useState<string[]>(
-		initialGap?.evidenceIds ?? [],
+		start?.evidenceIds ?? [],
 	);
 	const [sourceError, setSourceError] = useState(false);
 	const modalRef = useModalFocus<HTMLDivElement>(onClose);
@@ -104,6 +106,9 @@ export function AddGapDialog({
 				<p className="modal-intro" id="add-gap-description">
 					Capture a question grounded in literature. A candidate is not proof of
 					novelty; validate it against prior work before making claims.
+					{draft && !initialGap
+						? " Prefilled from a suggestion: edit the wording and check the selected passages before you create it."
+						: ""}
 				</p>
 				<form className="workspace-form" onSubmit={submit}>
 					<label>
