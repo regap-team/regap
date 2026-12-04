@@ -2901,7 +2901,7 @@ export function ImmersiveWorkspace() {
 									maxLength={1000}
 									value={experimentMetric}
 									onChange={(event) => setExperimentMetric(event.target.value)}
-									placeholder="e.g. P95 latency at matched throughput"
+									placeholder="e.g. Mean CAM SSIM on flipped predictions"
 								/>
 							</label>
 							<div className="modal-actions">

@@ -535,6 +535,12 @@
 		padding: 8px;
 	}
 
+	/* Keep original and perturbed cards aligned when a badge wraps. */
+	.result-condition-label {
+		align-content: flex-start;
+		min-height: 44px;
+	}
+
 	/* Two columns are ~130px wide here: stack prediction over confidence so
 	   class names such as "automobile" never break mid-word. */
 	.result-condition figcaption {
@@ -664,6 +670,8 @@
 }
 
 .series-table-wrap {
+	/* Contain the visually hidden caption so it can't widen the page on phones. */
+	position: relative;
 	max-width: 100%;
 	margin-top: 16px;
 	overflow-x: auto;
