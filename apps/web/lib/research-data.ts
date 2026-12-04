@@ -1,4 +1,11 @@
 import type { Evidence, Gap, GapReview, Paper } from "./research-models";
+import {
+	type ExperimentVersion,
+	isCommentList,
+	isExperimentVersion,
+	isGapVersion,
+	isVersionList,
+} from "./version-history.ts";
 
 export type ExperimentStatus = "planned" | "in-progress" | "complete";
 
@@ -13,6 +20,8 @@ export type Experiment = {
 	createdAt: string;
 	/** Recorded outcomes for clean vs. adversarially perturbed inputs (export v3+). */
 	results?: ExperimentResult[];
+	/** Saved versions of the plan, oldest first (see lib/version-history). */
+	history?: ExperimentVersion[];
 };
 
 /** What the model produced for one input condition (clean or perturbed). */
@@ -236,7 +245,9 @@ export function isGap(value: unknown): value is Gap {
 				value.reviews.length <= 100 &&
 				value.reviews.every(isGapReview) &&
 				hasUniqueIds(value.reviews))) &&
-		(value.updatedAt === undefined || isTimestamp(value.updatedAt))
+		(value.updatedAt === undefined || isTimestamp(value.updatedAt)) &&
+		isVersionList(value.history, isGapVersion) &&
+		isCommentList(value.comments)
 	);
 }
 
@@ -403,7 +414,8 @@ export function isExperiment(value: unknown): value is Experiment {
 			(Array.isArray(value.results) &&
 				value.results.length <= MAX_RESULTS_PER_EXPERIMENT &&
 				value.results.every(isExperimentResult) &&
-				hasUniqueIds(value.results)))
+				hasUniqueIds(value.results))) &&
+		isVersionList(value.history, isExperimentVersion)
 	);
 }
 

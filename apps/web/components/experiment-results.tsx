@@ -28,6 +28,11 @@ import {
 	predictionFlipped,
 	summarizeResults,
 } from "@/lib/research-data";
+import {
+	formatEpsilon,
+	parseEpsilon,
+	resultsFromFile,
+} from "@/lib/results-import";
 
 const HEATMAP_MAX_SIDE = 256;
 
@@ -38,26 +43,7 @@ function signedPoints(value: number) {
 	return `${points > 0 ? "+" : points < 0 ? "−" : "±"}${Math.abs(points).toFixed(1)} pts`;
 }
 
-/** Show ε the way robustness papers report it: as a fraction of 255 when it is one. */
-export function formatEpsilon(value: number) {
-	const scaled = value * 255;
-	return Math.abs(scaled - Math.round(scaled)) < 1e-3
-		? `${Math.round(scaled)}/255`
-		: value.toFixed(4);
-}
-
-/** Accept "8/255", "0.031" or "8" (treated as /255 when above 1). */
-export function parseEpsilon(raw: string): number | null {
-	const text = raw.trim();
-	if (!text) return null;
-	const fraction = text.match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/);
-	const value = fraction
-		? Number(fraction[1]) / Number(fraction[2])
-		: Number(text) > 1
-			? Number(text) / 255
-			: Number(text);
-	return Number.isFinite(value) && value >= 0 && value <= 1 ? value : null;
-}
+export { formatEpsilon, parseEpsilon } from "@/lib/results-import";
 
 /** Downscale an uploaded heatmap so dozens of results still fit in localStorage. */
 async function heatmapToDataUrl(file: File): Promise<string> {
@@ -159,6 +145,7 @@ export function ExperimentResults({
 	onImportResults: (
 		experimentId: string,
 		results: ExperimentResult[],
+		source?: string,
 	) => boolean;
 	onRemoveResult: (experimentId: string, resultId: string) => void;
 }) {
@@ -203,37 +190,43 @@ export function ExperimentResults({
 	} | null>(null);
 
 	async function importResultsFile(event: ChangeEvent<HTMLInputElement>) {
-		const file = event.target.files?.[0];
+		const files = [...(event.target.files ?? [])];
 		event.target.value = "";
-		if (!file) return;
+		if (files.length === 0) return;
+		const names = files.map((file) => file.name).join(", ");
 		try {
-			if (file.size > 20_000_000) throw new Error("This file is too large.");
-			const parsed = parseResultsFile(JSON.parse(await file.text()), results);
+			if (files.some((file) => file.size > 20_000_000))
+				throw new Error("One of these files is too large.");
+			const all: ExperimentResult[] = [];
+			for (const file of files)
+				all.push(...resultsFromFile(file.name, await file.text()));
+			const unique = [
+				...new Map(all.map((result) => [result.id, result])).values(),
+			];
+			const parsed = parseResultsFile(unique, results);
 			if (parsed.results.length === 0) {
 				setImportStatus({
 					kind: "ok",
-					text: `All ${parsed.skipped} results in ${file.name} are already recorded.`,
+					text: `All ${parsed.skipped} results in ${names} are already recorded.`,
 				});
 				return;
 			}
-			if (!onImportResults(experiment.id, parsed.results))
+			if (!onImportResults(experiment.id, parsed.results, names))
 				throw new Error(
 					"These results do not fit in this browser's storage. Remove some results or use smaller heatmaps.",
 				);
 			setSelectedId(parsed.results[0]?.id ?? null);
 			setImportStatus({
 				kind: "ok",
-				text: `Imported ${parsed.results.length} result${parsed.results.length === 1 ? "" : "s"} from ${file.name}${parsed.skipped ? ` (${parsed.skipped} already recorded)` : ""}.`,
+				text: `Imported ${parsed.results.length} result${parsed.results.length === 1 ? "" : "s"} from ${names}${parsed.skipped ? ` (${parsed.skipped} already recorded)` : ""}.`,
 			});
 		} catch (error) {
 			setImportStatus({
 				kind: "error",
 				text:
-					error instanceof SyntaxError
-						? "This file is not valid JSON."
-						: error instanceof Error
-							? error.message
-							: "This file could not be imported.",
+					error instanceof Error
+						? error.message
+						: "This file could not be imported.",
 			});
 		}
 	}
@@ -266,14 +259,15 @@ export function ExperimentResults({
 					className="ghost-button result-add"
 					onClick={() => fileInputRef.current?.click()}
 					disabled={full}
-					title="Append results exported by an experiment script (JSON)"
+					title="Append results from experiment script output: JSON results or a CSV with one row per sample"
 				>
 					<FileUp size={15} /> Import results
 				</button>
 				<input
 					ref={fileInputRef}
 					type="file"
-					accept="application/json,.json"
+					accept="application/json,.json,text/csv,.csv"
+					multiple
 					className="sr-only"
 					tabIndex={-1}
 					aria-label="Results file to import"

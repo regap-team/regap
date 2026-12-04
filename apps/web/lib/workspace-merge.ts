@@ -1,5 +1,10 @@
 import type { WorkspaceExport } from "./research-data.ts";
 import type { Gap, Paper } from "./research-models";
+import {
+	MAX_COMMENTS,
+	MAX_VERSIONS,
+	unionTimeline,
+} from "./version-history.ts";
 
 export type WorkspaceRecords = Pick<
 	WorkspaceExport,
@@ -57,8 +62,22 @@ function mergeGap(current: Gap, incoming: Gap) {
 		]),
 	];
 	const reviews = unionById(current.reviews ?? [], incoming.reviews ?? []);
+	const history = unionTimeline(
+		current.history,
+		incoming.history,
+		(item) => item.savedAt,
+		MAX_VERSIONS,
+	);
+	const comments = unionTimeline(
+		current.comments,
+		incoming.comments,
+		(item) => item.createdAt,
+		MAX_COMMENTS,
+	);
 	const gap: Gap = {
 		...base,
+		...(history ? { history } : {}),
+		...(comments ? { comments } : {}),
 		sourceIds,
 		...(evidenceIds.length ? { evidenceIds } : {}),
 		...(reviews.merged.length
@@ -73,7 +92,9 @@ function mergeGap(current: Gap, incoming: Gap) {
 		base === incoming ||
 		sourceIds.length !== current.sourceIds.length ||
 		evidenceIds.length !== (current.evidenceIds ?? []).length ||
-		reviews.added > 0;
+		reviews.added > 0 ||
+		(history?.length ?? 0) !== (current.history?.length ?? 0) ||
+		(comments?.length ?? 0) !== (current.comments?.length ?? 0);
 	return { gap, changed };
 }
 
@@ -135,10 +156,28 @@ export function mergeWorkspaces(
 		const other = incomingExperiments.get(experiment.id);
 		if (!other) return experiment;
 		const results = unionById(experiment.results ?? [], other.results ?? []);
-		if (results.added === 0) return experiment;
+		const history = unionTimeline(
+			experiment.history,
+			other.history,
+			(item) => item.savedAt,
+			MAX_VERSIONS,
+		);
+		const historyAdded =
+			(history?.length ?? 0) !== (experiment.history?.length ?? 0);
+		if (results.added === 0 && !historyAdded) return experiment;
 		report.experiments.updated += 1;
 		report.results.added += results.added;
-		return { ...experiment, results: results.merged };
+		// The plan text and status follow whichever side saved a version last.
+		const latest = history?.at(-1)?.snapshot;
+		const otherIsNewer =
+			latest !== undefined &&
+			other.history?.some((item) => item.snapshot === latest) === true &&
+			!experiment.history?.some((item) => item.snapshot === latest);
+		return {
+			...(otherIsNewer ? other : experiment),
+			results: results.merged,
+			...(history ? { history } : {}),
+		};
 	});
 	const knownExperiments = new Set(experiments.map((e) => e.id));
 	for (const experiment of incoming.experiments) {

@@ -45,4 +45,34 @@ export type Gap = {
 	evidenceIds?: string[];
 	reviews?: GapReview[];
 	updatedAt?: string;
+	/** Saved versions of this gap, oldest first (see lib/version-history). */
+	history?: GapVersion[];
+	/** Team discussion and approvals, oldest first. */
+	comments?: GapComment[];
+};
+
+/** The editable content of a gap at one point in time. */
+export type GapSnapshot = {
+	title: string;
+	description: string;
+	nextStep: string;
+	sourceIds: string[];
+	evidenceIds: string[];
+};
+
+export type GapVersion = {
+	id: string;
+	savedAt: string;
+	author?: string;
+	summary: string;
+	snapshot: GapSnapshot;
+};
+
+export type GapComment = {
+	id: string;
+	author: string;
+	/** "approve" and "request-changes" are review votes; "comment" is discussion. */
+	kind: "comment" | "approve" | "request-changes";
+	text: string;
+	createdAt: string;
 };
