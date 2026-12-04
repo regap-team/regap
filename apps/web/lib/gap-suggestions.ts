@@ -87,6 +87,17 @@ function clean(value: unknown, max: number) {
  * in which papers they come from. Anything citing an unknown ID is dropped,
  * so a suggestion can never point at a quote that does not exist.
  */
+/** Replace raw passage ids in model text with a short excerpt of the quote. */
+function withoutIds(text: string, byId: Map<string, QuoteInput>) {
+	return text.replace(/evidence-[A-Za-z0-9_-]+/g, (id) => {
+		const quote = byId.get(id)?.quote.trim();
+		// Leave ordinary words such as "evidence-based" alone.
+		if (!quote) return id;
+		const words = quote.split(/\s+/);
+		return `“${words.slice(0, 6).join(" ")}${words.length > 6 ? "…" : ""}”`;
+	});
+}
+
 export function groundSuggestions(
 	raw: unknown[],
 	quotes: QuoteInput[],
@@ -110,7 +121,7 @@ export function groundSuggestions(
 		out.push({
 			title,
 			question,
-			rationale: clean(item.rationale, 1000),
+			rationale: withoutIds(clean(item.rationale, 1000), byId),
 			nextStep,
 			evidenceIds: ids,
 			paperIds: [
