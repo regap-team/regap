@@ -30,6 +30,7 @@ export function GapSuggestionsDialog({
 	const modalRef = useModalFocus<HTMLDivElement>(onClose);
 	const quotes = quotesFromPapers(papers);
 	const [aiAvailable, setAiAvailable] = useState<boolean | null>(null);
+	const [aiProvider, setAiProvider] = useState<string | null>(null);
 	const [loading, setLoading] = useState(false);
 	const [suggestions, setSuggestions] = useState<GapSuggestion[] | null>(null);
 	const [source, setSource] = useState<SuggestionSource>("keywords");
@@ -39,7 +40,16 @@ export function GapSuggestionsDialog({
 	useEffect(() => {
 		fetch("/api/ai/gap-suggestions")
 			.then((response) => (response.ok ? response.json() : null))
-			.then((body) => setAiAvailable(Boolean(body?.configured)))
+			.then((body) => {
+				setAiAvailable(Boolean(body?.configured));
+				setAiProvider(
+					body?.provider === "gemini"
+						? "Google Gemini"
+						: body?.provider === "anthropic"
+							? "Claude"
+							: null,
+				);
+			})
 			.catch(() => setAiAvailable(false));
 	}, []);
 
@@ -142,8 +152,10 @@ export function GapSuggestionsDialog({
 							onClick={() => suggest(true)}
 							title={
 								aiAvailable === false
-									? "AI is not set up on this site. Use keyword suggestions, or add an API key (see README)."
-									: undefined
+									? "AI is not set up on this site. Use keyword suggestions, or add a free GEMINI_API_KEY from aistudio.google.com/apikey (see README)."
+									: aiProvider
+										? `Uses ${aiProvider}. Only your saved quotes are sent.`
+										: undefined
 							}
 						>
 							<Sparkles size={16} />{" "}
@@ -163,7 +175,8 @@ export function GapSuggestionsDialog({
 					<p className="research-help">
 						AI suggestions are not set up on this site, so only keyword matching
 						is available. It groups limitation passages that share terms across
-						papers.
+						papers. To turn on AI for free, add a <code>GEMINI_API_KEY</code>{" "}
+						from Google AI Studio on the server (see the README).
 					</p>
 				)}
 				{notice && (
@@ -175,7 +188,7 @@ export function GapSuggestionsDialog({
 					<p className="research-feedback" role="status">
 						{visible.length === 0
 							? "No suggestions. Save more limitation passages, ideally from several papers, and try again."
-							: `${visible.length} suggestion${visible.length === 1 ? "" : "s"} from ${source === "ai" ? "the AI model" : "keyword matching"}. Check each against the quotes before using it.`}
+							: `${visible.length} suggestion${visible.length === 1 ? "" : "s"} from ${source === "ai" ? (aiProvider ?? "the AI model") : "keyword matching"}. Check each against the quotes before using it.`}
 					</p>
 				)}
 				<div className="suggest-list">

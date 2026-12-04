@@ -20,13 +20,14 @@ pnpm --filter web dev
 
 Open **http://localhost:3000**. To see a complete example, choose **Import backup** in the sidebar and select `experiments/fgsm-gradcam/results/regap/regap-demo-workspace.json`. It loads a real paper with source-checked passages, a candidate gap, four FGSM experiments and 80 recorded results (choose **Merge** to keep your own records).
 
-Everything works offline in the browser. Three optional server settings turn on the shared features:
+Everything works offline in the browser. A few optional server settings turn on the shared features:
 
 | Variable | Turns on | Where to get it |
 | --- | --- | --- |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Accounts and team workspaces | Vercel → Storage → Upstash for Redis (free); the `UPSTASH_REDIS_REST_*` names also work |
 | `REGAP_SESSION_SECRET` | Sign-in sessions (needed with the above) | Any random string of 32+ characters, e.g. `openssl rand -base64 32` |
-| `ANTHROPIC_API_KEY` | **Suggest with AI** in the gap explorer | [console.anthropic.com](https://console.anthropic.com) → API keys |
+| `GEMINI_API_KEY` | **Suggest with AI** in the gap explorer, free | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) → Create API key (free tier, no card) |
+| `ANTHROPIC_API_KEY` | **Suggest with AI** using Claude instead (paid; used only when `GEMINI_API_KEY` is not set) | [console.anthropic.com](https://console.anthropic.com) → API keys |
 | `OPENALEX_API_KEY` | Higher OpenAlex search allowance | Optional, see below |
 
 Copy `apps/web/.env.example` to `apps/web/.env.local` to set them locally, or add them in Vercel. To try team sync locally without a database, run `REGAP_DEV_MEMORY_STORE=1 pnpm --filter web dev`.
@@ -47,7 +48,7 @@ Copy `apps/web/.env.example` to `apps/web/.env.local` to set them locally, or ad
 - **BibTeX and trace report:** **BibTeX** in the library downloads `regap-references.bib` for your real papers. **Print report** in the trace view opens a printable traceability report (paper → passage → gap → experiment → results) that can be saved as PDF.
 - **Merge on import:** **Import backup** asks whether to merge the backup into the current workspace (records are combined by ID and nothing is deleted) or replace it.
 - **Team sync (optional):** When the deployment has a database configured, teammates can create accounts, create or join a team with a join code, and sync a shared team workspace. Sync merges both sides and never deletes records. Without the database the app works exactly as before, offline and local-first.
-- **AI gap suggestions:** **Suggest gaps** in the gap explorer reads the passages saved on your papers and proposes candidate gaps. Every suggestion cites your own saved quotes (suggestions citing anything else are dropped), and nothing is saved until you open it in the normal gap form, edit it and create it. With `ANTHROPIC_API_KEY` set on the server it uses an AI model; without a key it falls back to offline keyword matching (shared limitations across papers, explicit open problems and testable assumptions).
+- **AI gap suggestions:** **Suggest gaps** in the gap explorer reads the passages saved on your papers and proposes candidate gaps. Every suggestion cites your own saved quotes (suggestions citing anything else are dropped), and nothing is saved until you open it in the normal gap form, edit it and create it. With `GEMINI_API_KEY` (free) or `ANTHROPIC_API_KEY` set on the server it uses an AI model; without a key it falls back to offline keyword matching (shared limitations across papers, explicit open problems and testable assumptions).
 - **Related papers:** **Find related papers** on a paper follows its citations through OpenAlex: what it cites, what cites it and similar work, ranked by citation count, each importable in one click. Without OpenAlex it falls back to the Crossref reference list when the paper has a DOI.
 - **Import experiment runs:** **Import runs** in Experiments reads the files an experiment script writes (the `results-*.json` files from `experiments/fgsm-gradcam`, or any CSV with one row per sample; a template is included) and creates one experiment per attack and ε. Re-importing the same files only adds new samples. **Import results** on an experiment also accepts several JSON or CSV files at once.
 - **Team review:** Candidate gaps have a discussion thread with comments, **Approve** and **Request changes**. Approvals apply to the current wording and clear when the gap is edited. Threads sync with the team workspace.
@@ -117,7 +118,13 @@ Passwords are hashed with scrypt, sessions use a signed httpOnly cookie, and wri
 
 ### AI suggestions configuration
 
-Add `ANTHROPIC_API_KEY` as a server environment variable (Vercel → Project → Settings → Environment Variables, then redeploy) to turn on **Suggest with AI**. The default model is `claude-opus-5-5`; set `REGAP_AI_MODEL` to use another. Only the saved passages you ask about are sent, requests are rate-limited per visitor, and the key never reaches the browser. Without a key the button is disabled and keyword suggestions still work offline.
+Add one key as a server environment variable (Vercel → Project → Settings → Environment Variables, then redeploy) to turn on **Suggest with AI**. The server picks the first one that is set:
+
+1. `GEMINI_API_KEY`: Google Gemini on its free tier. Get a key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey). The default model is `gemini-3.5-flash`; set `GEMINI_MODEL` to use another (for example `gemini-3.1-flash-lite` for a larger free quota). Google may use free-tier requests to improve its products, so only use it with passages you are happy to share.
+2. `ANTHROPIC_API_KEY`: Claude (paid). The default model is `claude-opus-5-5`; set `REGAP_AI_MODEL` to use another.
+3. Neither: keyword matching only.
+
+Only the saved passages you ask about are sent, requests are rate-limited per visitor, suggestions that cite anything other than your saved quotes are dropped, and the key never reaches the browser. Only the saved passages you ask about are sent, requests are rate-limited per visitor, and the key never reaches the browser. Without a key the button is disabled and keyword suggestions still work offline.
 
 ## Deploy on your own domain
 
