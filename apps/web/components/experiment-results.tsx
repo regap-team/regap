@@ -14,10 +14,12 @@ import {
 	type ChangeEvent,
 	type FormEvent,
 	type KeyboardEvent,
+	useEffect,
 	useRef,
 	useState,
 } from "react";
 import { useModalFocus } from "@/hooks/use-modal-focus";
+import { crispImageUrl } from "@/lib/crisp-image";
 import {
 	type ConditionOutcome,
 	type Experiment,
@@ -74,6 +76,34 @@ async function heatmapToDataUrl(file: File): Promise<string> {
 	throw new Error("This image is too detailed to store. Try a smaller export.");
 }
 
+/**
+ * Draws a small experiment image with hard pixel edges. Images that were
+ * stored as a blocky JPEG upscale are first averaged back to their native
+ * resolution (32×32 for CIFAR-10), which removes the compression smear.
+ */
+function CrispImage({ src, alt }: { src: string; alt: string }) {
+	const [resolved, setResolved] = useState<{ src: string; url: string }>();
+	useEffect(() => {
+		let active = true;
+		crispImageUrl(src).then((url) => {
+			if (active) setResolved({ src, url });
+		});
+		return () => {
+			active = false;
+		};
+	}, [src]);
+	const ready = resolved?.src === src;
+	return (
+		// biome-ignore lint/performance/noImgElement: local data URL, no optimisation possible
+		<img
+			src={ready ? resolved.url : src}
+			alt={alt}
+			className={ready ? "is-crisp" : undefined}
+			decoding="async"
+		/>
+	);
+}
+
 function ConditionFigure({
 	label,
 	caption,
@@ -104,10 +134,9 @@ function ConditionFigure({
 			</div>
 			<div className="result-heatmap">
 				{outcome.heatmap ? (
-					// biome-ignore lint/performance/noImgElement: local data URL, no optimisation possible
-					<img
+					<CrispImage
 						src={outcome.heatmap}
-						alt={`Grad-CAM heatmap for ${sampleId}, ${label.toLowerCase()} input, predicted ${outcome.predictedLabel}`}
+						alt={`Grad-CAM heatmap for ${sampleId}, ${label.toLowerCase()} input, true class ${trueLabel}, predicted ${outcome.predictedLabel}`}
 					/>
 				) : (
 					<span className="result-heatmap-empty">
@@ -118,9 +147,20 @@ function ConditionFigure({
 			</div>
 			<figcaption>
 				<span className="result-figure-caption">{caption}</span>
-				<span className="result-prediction">
-					<span>Prediction</span>
-					<strong>{outcome.predictedLabel}</strong>
+				<span className="result-class-labels">
+					<span className="result-class">
+						<span>True class</span>
+						<strong>{trueLabel}</strong>
+					</span>
+					<span className="result-class-arrow" aria-hidden="true">
+						→
+					</span>
+					<span
+						className={`result-class result-class--predicted ${correct ? "is-correct" : "is-wrong"}`}
+					>
+						<span>Predicted</span>
+						<strong>{outcome.predictedLabel}</strong>
+					</span>
 				</span>
 				<span className="result-confidence">
 					<span>Confidence</span>
