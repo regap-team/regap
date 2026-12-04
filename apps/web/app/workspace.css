@@ -1229,7 +1229,6 @@
 }
 .collection-toolbar {
 	display: flex;
-	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
 	flex-wrap: wrap;
@@ -2423,4 +2422,14 @@
 	.import-compare {
 		grid-template-columns: 1fr;
 	}
+}
+.toolbar-action {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 11px;
+}
+.toolbar-action:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
 }

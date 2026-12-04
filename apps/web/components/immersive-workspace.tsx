@@ -27,6 +27,7 @@ import {
 	PanelRightClose,
 	PanelRightOpen,
 	Plus,
+	Printer,
 	Search,
 	Sparkles,
 	Sun,
@@ -58,6 +59,7 @@ import {
 } from "@/components/traceability-pipeline";
 import { useModalFocus } from "@/hooks/use-modal-focus";
 import { usePersistentState } from "@/hooks/use-persistent-state";
+import { papersToBibtex } from "@/lib/citations";
 import { demoGaps, demoPapers, type Gap, type Paper } from "@/lib/demo-data";
 import {
 	currentGapReview,
@@ -87,13 +89,14 @@ import {
 import type { Evidence, GapReview } from "@/lib/research-models";
 import { buildResearchReport } from "@/lib/research-report";
 import { findDuplicatePaper } from "@/lib/scholarly-search";
+import { buildTraceReportHtml } from "@/lib/trace-report";
 import { buildTraceChains } from "@/lib/traceability";
-import { type SearchHit, searchWorkspace } from "@/lib/workspace-search";
 import {
 	describeMerge,
 	mergeWorkspaces,
 	type WorkspaceRecords,
 } from "@/lib/workspace-merge";
+import { type SearchHit, searchWorkspace } from "@/lib/workspace-search";
 
 type View = "overview" | "library" | "gaps" | "experiments" | "trace";
 type Inspection = { kind: "paper" | "gap"; id: string };
@@ -965,6 +968,47 @@ export function ImmersiveWorkspace() {
 		window.setTimeout(() => URL.revokeObjectURL(url), 0);
 	}
 
+	function downloadText(text: string, type: string, filename: string) {
+		const url = URL.createObjectURL(new Blob([text], { type }));
+		const link = document.createElement("a");
+		link.href = url;
+		link.download = filename;
+		link.click();
+		window.setTimeout(() => URL.revokeObjectURL(url), 0);
+	}
+
+	function exportBibtex() {
+		if (!dataReady) return;
+		const list = filteredPapers.filter(isUserPaper);
+		if (list.length === 0) return;
+		downloadText(
+			papersToBibtex(list),
+			"application/x-bibtex;charset=utf-8",
+			"regap-references.bib",
+		);
+		setNotice(
+			`Exported ${list.length} ${list.length === 1 ? "reference" : "references"} as BibTeX (regap-references.bib).`,
+		);
+	}
+
+	function openTraceReport() {
+		if (!dataReady) return;
+		const html = buildTraceReportHtml(filteredTraceChains, {
+			generatedAt: new Date(),
+		});
+		const url = URL.createObjectURL(
+			new Blob([html], { type: "text/html;charset=utf-8" }),
+		);
+		const opened = window.open(url, "_blank");
+		if (!opened) {
+			const link = document.createElement("a");
+			link.href = url;
+			link.download = "regap-traceability-report.html";
+			link.click();
+		}
+		window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+	}
+
 	function exportResearchNotebook() {
 		if (!dataReady) return;
 		const report = buildResearchReport({
@@ -1501,6 +1545,15 @@ export function ImmersiveWorkspace() {
 											</button>
 										))}
 									</fieldset>
+									<button
+										type="button"
+										className="ghost-button toolbar-action"
+										onClick={exportBibtex}
+										disabled={!filteredPapers.some(isUserPaper)}
+										title="Download the papers in this list (your own, not samples) as a .bib file"
+									>
+										<Download size={15} /> BibTeX
+									</button>
 									<label className="sort-field">
 										Sort by{" "}
 										<select
@@ -1682,6 +1735,15 @@ export function ImmersiveWorkspace() {
 													</button>
 												))}
 											</fieldset>
+											<button
+												type="button"
+												className="ghost-button toolbar-action"
+												onClick={openTraceReport}
+												disabled={filteredTraceChains.length === 0}
+												title="Open a print-ready report of these chains (save it as PDF from the print dialog)"
+											>
+												<Printer size={15} /> Print report
+											</button>
 										</div>
 									)}
 									<TraceabilityPipeline
