@@ -6,6 +6,31 @@ Re:Gap helps researchers organize literature, inspect limitations, explore candi
 
 > **Scope:** Re:Gap supports real scholarly search/import and a human-reviewed evidence workflow. Bundled examples are fictional, labeled and hidden by default (use **Show sample data** to bring them back). Metadata retrieval does not verify scientific claims; source passages and gap decisions need human review. Records stay in this browser unless you export them or turn on optional team sync. PDFs are read in the browser. Optional AI gap suggestions only cite passages you saved, and you confirm every gap yourself.
 
+**Repository:** [github.com/regap-team/regap](https://github.com/regap-team/regap)
+
+## Quick start
+
+```bash
+git clone https://github.com/regap-team/regap.git
+cd regap
+corepack enable
+pnpm install --frozen-lockfile
+pnpm --filter web dev
+```
+
+Open **http://localhost:3000**. To see a complete example, choose **Import backup** in the sidebar and select `experiments/fgsm-gradcam/results/regap/regap-demo-workspace.json`. It loads a real paper with source-checked passages, a candidate gap, four FGSM experiments and 80 recorded results (choose **Merge** to keep your own records).
+
+Everything works offline in the browser. Three optional server settings turn on the shared features:
+
+| Variable | Turns on | Where to get it |
+| --- | --- | --- |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Accounts and team workspaces | Vercel → Storage → Upstash for Redis (free); the `UPSTASH_REDIS_REST_*` names also work |
+| `REGAP_SESSION_SECRET` | Sign-in sessions (needed with the above) | Any random string of 32+ characters, e.g. `openssl rand -base64 32` |
+| `ANTHROPIC_API_KEY` | **Suggest with AI** in the gap explorer | [console.anthropic.com](https://console.anthropic.com) → API keys |
+| `OPENALEX_API_KEY` | Higher OpenAlex search allowance | Optional, see below |
+
+Copy `apps/web/.env.example` to `apps/web/.env.local` to set them locally, or add them in Vercel. To try team sync locally without a database, run `REGAP_DEV_MEMORY_STORE=1 pnpm --filter web dev`.
+
 ## What works
 
 - **Overview:** A responsive workspace with a draggable, zoomable **3D-projected knowledge graph**. Clicking a paper or gap node opens its evidence context in the source inspector.
@@ -98,8 +123,8 @@ Add `ANTHROPIC_API_KEY` as a server environment variable (Vercel → Project →
 
 The app has no hardcoded hostnames.
 
-1. Import the repository in [Vercel](https://vercel.com/new) and set **Root Directory** to `apps/web` (framework: Next.js; pnpm and Turbo are detected).
-2. Optionally add `OPENALEX_API_KEY` as a server environment variable, then deploy.
+1. Import `regap-team/regap` in [Vercel](https://vercel.com/new) and set **Root Directory** to `apps/web` (framework: Next.js; pnpm and Turbo are detected).
+2. Optionally add the server environment variables from [Quick start](#quick-start) (team sync, AI suggestions, OpenAlex), then deploy.
 3. For a custom domain, add it under **Project → Settings → Domains**, create the DNS records Vercel shows, set `NEXT_PUBLIC_SITE_URL=https://your-domain` and redeploy.
 
 Any Node.js 24 host also works: `pnpm install --frozen-lockfile && pnpm exec turbo run build --filter=web && pnpm --filter web start`. Security headers are set in `apps/web/next.config.js`. Records stay in each visitor's browser unless team sync is configured and used.
@@ -116,12 +141,26 @@ apps/web/
   components/
     immersive-workspace.tsx Main flows, navigation, inspector, forms
     add-gap-dialog.tsx      Evidence-linked custom gap creation
+    pdf-reader.tsx          PDF reader with highlight-to-evidence
+    gap-discussion.tsx      Team comments and approvals on gaps
+    version-history.tsx     Compare and restore saved versions
+    gap-suggestions-dialog.tsx  AI and offline gap suggestions
+    related-papers-dialog.tsx   Citation-based reading suggestions
+    import-runs-dialog.tsx  Experiments from script results files
+    team-sync-dialog.tsx    Accounts, teams and workspace sync
     research-graph.tsx      Interactive perspective graph
     research-workspace.tsx  Original prototype, kept for reference
   lib/
     demo-data.ts            Fictional research examples
     research-data.ts        Runtime validation and source links
     research-data.test.mjs  Data/backup integrity regression tests
+    workspace-merge.ts      Merge-on-import and sync merge rules
+    version-history.ts      Versions, comments and approvals
+    results-import.ts       JSON/CSV experiment results parsing
+    related-papers.ts       OpenAlex/Crossref citation graph
+    gap-suggestions.ts      Suggestion grounding and offline matcher
+    cloud/                  Accounts, teams and storage (server)
+  app/api/                  Paper search, related papers, AI, cloud routes
   hooks/
     use-persistent-state.ts Browser state persistence and validation
     use-modal-focus.ts      Dialog keyboard focus management
@@ -151,7 +190,7 @@ For a manual release check, see [the acceptance checklist](docs/FRONTEND_QA.md).
 ## Next milestones
 
 1. Evaluate the core workflow on 10–20 real papers with manually checked evidence and known counterexamples.
-2. Add team roles, per-record history and live updates on top of the shared team workspace.
+2. Add team roles and live updates on top of the shared team workspace.
 3. Evaluate the AI gap suggestions against gaps reviewers confirmed or rejected, and measure how often they hold up.
 4. Build novelty-check workflows that actively search for contradicting related work, with confidence justified by sources.
 5. Extend unit and end-to-end coverage (accessibility audits, team sync in CI) before a production launch.
