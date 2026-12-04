@@ -151,6 +151,46 @@
 	gap: 14px;
 }
 
+.result-heatmap-scale {
+	grid-column: 1 / -1;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 14px;
+	margin: 0;
+	padding: 0 2px;
+	color: var(--rg-muted);
+	font-size: 11px;
+}
+
+.result-heatmap-scale-range {
+	display: flex;
+	flex: 1 1 200px;
+	align-items: center;
+	gap: 8px;
+	max-width: 360px;
+}
+
+/* Matplotlib "jet", the colour map fgsm_gradcam.py uses for its overlays. */
+.result-heatmap-scale-bar {
+	flex: 1;
+	height: 8px;
+	border-radius: 999px;
+	background: linear-gradient(
+		90deg,
+		#00007f 0%,
+		#0000ff 11%,
+		#007fff 23%,
+		#00ffff 36%,
+		#7fff7f 50%,
+		#ffff00 64%,
+		#ff7f00 77%,
+		#ff0000 89%,
+		#7f0000 100%
+	);
+	opacity: 0.85;
+}
+
 .result-insight {
 	display: grid;
 	gap: 12px;
@@ -540,9 +580,34 @@
 	.result-stage {
 		grid-template-columns: minmax(0, 1fr);
 	}
+
+	/* Stacked layout: let the two images share the full width. */
+	.result-compare {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		max-width: 760px;
+	}
 }
 
 @media (max-width: 720px) {
+	/* One swipeable row of samples instead of a screen-tall wall of chips. */
+	.result-samples {
+		/* Fieldsets default to min-content width; let the row scroll instead. */
+		min-width: 0;
+		max-width: 100%;
+		flex-wrap: nowrap;
+		margin-right: -4px;
+		padding: 2px 4px 6px 0;
+		overflow-x: auto;
+		scroll-snap-type: x proximity;
+		scrollbar-width: thin;
+		-webkit-overflow-scrolling: touch;
+	}
+
+	.result-samples button {
+		flex: none;
+		scroll-snap-align: start;
+	}
+
 	.result-summary {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
