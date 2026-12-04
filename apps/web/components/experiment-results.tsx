@@ -206,6 +206,23 @@ export function ExperimentResults({
 		results.find((result) => result.id === selectedId) ??
 		results[0];
 	const position = selected ? visible.indexOf(selected) : -1;
+	const samplesRef = useRef<HTMLFieldSetElement>(null);
+	const selectedSampleId = selected?.id;
+
+	// On narrow screens the sample chips are one scrolling row: keep the
+	// current sample in view without moving the page.
+	useEffect(() => {
+		const row = samplesRef.current;
+		if (!row || !selectedSampleId || row.scrollWidth <= row.clientWidth) return;
+		const chip = row.querySelector<HTMLElement>('[aria-pressed="true"]');
+		if (!chip) return;
+		const left = chip.offsetLeft - row.offsetLeft;
+		if (
+			left < row.scrollLeft ||
+			left + chip.offsetWidth > row.scrollLeft + row.clientWidth
+		)
+			row.scrollTo({ left: Math.max(0, left - 24), behavior: "smooth" });
+	}, [selectedSampleId]);
 
 	function step(offset: number) {
 		if (visible.length === 0) return;
@@ -414,7 +431,11 @@ export function ExperimentResults({
 					)}
 
 					{results.length > 1 && (
-						<fieldset className="result-samples" onKeyDown={onSampleKey}>
+						<fieldset
+							ref={samplesRef}
+							className="result-samples"
+							onKeyDown={onSampleKey}
+						>
 							<legend className="sr-only">
 								Choose a sample to compare (arrow keys move between samples)
 							</legend>
@@ -463,6 +484,19 @@ export function ExperimentResults({
 								sampleId={selected.sampleId}
 								trueLabel={selected.trueLabel}
 							/>
+							{(selected.original.heatmap || selected.perturbed.heatmap) && (
+								<p className="result-heatmap-scale">
+									<span>Overlay colour: Grad-CAM attention</span>
+									<span className="result-heatmap-scale-range">
+										<span>low</span>
+										<span
+											className="result-heatmap-scale-bar"
+											aria-hidden="true"
+										/>
+										<span>high</span>
+									</span>
+								</p>
+							)}
 						</div>
 
 						<aside className="result-insight" aria-label="What changed">
