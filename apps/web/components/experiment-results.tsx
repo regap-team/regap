@@ -1,7 +1,22 @@
 "use client";
 
-import { CheckCircle2, FileUp, ImageOff, Plus, Trash2, X } from "lucide-react";
-import { type ChangeEvent, type FormEvent, useRef, useState } from "react";
+import {
+	CheckCircle2,
+	ChevronLeft,
+	ChevronRight,
+	FileUp,
+	ImageOff,
+	Plus,
+	Trash2,
+	X,
+} from "lucide-react";
+import {
+	type ChangeEvent,
+	type FormEvent,
+	type KeyboardEvent,
+	useRef,
+	useState,
+} from "react";
 import { useModalFocus } from "@/hooks/use-modal-focus";
 import {
 	type ConditionOutcome,
@@ -150,8 +165,35 @@ export function ExperimentResults({
 	const results = experiment.results ?? [];
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 	const [showDialog, setShowDialog] = useState(false);
+	const [filter, setFilter] = useState<"all" | "changed" | "unchanged">("all");
+	const changedCount = results.filter(predictionFlipped).length;
+	const visible =
+		filter === "all"
+			? results
+			: results.filter(
+					(result) => predictionFlipped(result) === (filter === "changed"),
+				);
 	const selected =
-		results.find((result) => result.id === selectedId) ?? results[0];
+		visible.find((result) => result.id === selectedId) ??
+		visible[0] ??
+		results.find((result) => result.id === selectedId) ??
+		results[0];
+	const position = selected ? visible.indexOf(selected) : -1;
+
+	function step(offset: number) {
+		if (visible.length === 0) return;
+		const next =
+			visible[
+				(Math.max(position, 0) + offset + visible.length) % visible.length
+			];
+		if (next) setSelectedId(next.id);
+	}
+
+	function onSampleKey(event: KeyboardEvent<HTMLElement>) {
+		if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+		event.preventDefault();
+		step(event.key === "ArrowRight" ? 1 : -1);
+	}
 	const summary = summarizeResults(results);
 	const full = results.length >= MAX_RESULTS_PER_EXPERIMENT;
 	const fileInputRef = useRef<HTMLInputElement>(null);
@@ -288,9 +330,61 @@ export function ExperimentResults({
 					</dl>
 
 					{results.length > 1 && (
-						<fieldset className="result-samples">
-							<legend className="sr-only">Choose a sample to compare</legend>
-							{results.map((result) => (
+						<div className="result-browser">
+							<fieldset className="result-filter">
+								<legend className="sr-only">Filter samples</legend>
+								{(
+									[
+										["all", "All", results.length],
+										["changed", "Prediction changed", changedCount],
+										["unchanged", "Unchanged", results.length - changedCount],
+									] as const
+								).map(([value, label, count]) => (
+									<button
+										key={value}
+										type="button"
+										aria-pressed={filter === value}
+										disabled={count === 0}
+										onClick={() => setFilter(value)}
+									>
+										{label} <span className="result-filter-count">{count}</span>
+									</button>
+								))}
+							</fieldset>
+							<div className="result-stepper">
+								<button
+									type="button"
+									className="icon-button"
+									aria-label="Previous sample"
+									onClick={() => step(-1)}
+									disabled={visible.length < 2}
+								>
+									<ChevronLeft size={16} />
+								</button>
+								<span aria-live="polite">
+									{position >= 0
+										? `${position + 1} of ${visible.length}`
+										: `— of ${visible.length}`}
+								</span>
+								<button
+									type="button"
+									className="icon-button"
+									aria-label="Next sample"
+									onClick={() => step(1)}
+									disabled={visible.length < 2}
+								>
+									<ChevronRight size={16} />
+								</button>
+							</div>
+						</div>
+					)}
+
+					{results.length > 1 && (
+						<fieldset className="result-samples" onKeyDown={onSampleKey}>
+							<legend className="sr-only">
+								Choose a sample to compare (arrow keys move between samples)
+							</legend>
+							{visible.map((result) => (
 								<button
 									key={result.id}
 									type="button"
@@ -317,45 +411,81 @@ export function ExperimentResults({
 						</span>
 					</div>
 
-					<div className="result-compare">
-						<ConditionFigure
-							variant="original"
-							label="Original"
-							caption="(a) Clean input"
-							outcome={selected.original}
-							sampleId={selected.sampleId}
-							trueLabel={selected.trueLabel}
-						/>
-						<ConditionFigure
-							variant="perturbed"
-							label="Perturbed"
-							caption={`(b) ${selected.attack}, ε = ${formatEpsilon(selected.epsilon)}`}
-							outcome={selected.perturbed}
-							sampleId={selected.sampleId}
-							trueLabel={selected.trueLabel}
-						/>
-					</div>
+					<div className="result-stage">
+						<div className="result-compare">
+							<ConditionFigure
+								variant="original"
+								label="Original"
+								caption="(a) Clean input"
+								outcome={selected.original}
+								sampleId={selected.sampleId}
+								trueLabel={selected.trueLabel}
+							/>
+							<ConditionFigure
+								variant="perturbed"
+								label="Perturbed"
+								caption={`(b) ${selected.attack}, ε = ${formatEpsilon(selected.epsilon)}`}
+								outcome={selected.perturbed}
+								sampleId={selected.sampleId}
+								trueLabel={selected.trueLabel}
+							/>
+						</div>
 
-					<div className="result-verdict">
-						<span
-							className={`result-verdict-flag ${predictionFlipped(selected) ? "is-flipped" : ""}`}
-						>
-							{predictionFlipped(selected)
-								? `Prediction changed: ${selected.original.predictedLabel} → ${selected.perturbed.predictedLabel}`
-								: "Prediction unchanged"}
-						</span>
-						<span>
-							Confidence{" "}
-							{signedPoints(
-								selected.perturbed.confidence - selected.original.confidence,
-							)}
-						</span>
-						{selected.similarity && (
-							<span>
-								{selected.similarity.metric}{" "}
-								{selected.similarity.value.toFixed(3)}
-							</span>
-						)}
+						<aside className="result-insight" aria-label="What changed">
+							<span className="result-kicker">WHAT CHANGED</span>
+							<p
+								className={`result-verdict-flag result-insight-verdict ${predictionFlipped(selected) ? "is-flipped" : ""}`}
+							>
+								{predictionFlipped(selected)
+									? `Prediction changed: ${selected.original.predictedLabel} → ${selected.perturbed.predictedLabel}`
+									: "Prediction unchanged"}
+							</p>
+							<dl className="result-insight-list">
+								<div>
+									<dt>Confidence</dt>
+									<dd>
+										{percent(selected.original.confidence)} →{" "}
+										{percent(selected.perturbed.confidence)}
+										<small>
+											{signedPoints(
+												selected.perturbed.confidence -
+													selected.original.confidence,
+											)}
+										</small>
+									</dd>
+								</div>
+								{selected.similarity && (
+									<div>
+										<dt>Heatmap similarity ({selected.similarity.metric})</dt>
+										<dd>
+											{selected.similarity.value.toFixed(3)}
+											<span
+												className="result-similarity-track"
+												aria-hidden="true"
+											>
+												<span
+													className="result-similarity-fill"
+													style={{
+														width: `${Math.max(0, Math.min(1, selected.similarity.value)) * 100}%`,
+													}}
+												/>
+											</span>
+										</dd>
+									</div>
+								)}
+								{summary.meanSimilarity !== null && selected.similarity && (
+									<div>
+										<dt>Versus this experiment's mean</dt>
+										<dd>
+											{selected.similarity.value >= summary.meanSimilarity
+												? "Above"
+												: "Below"}{" "}
+											mean ({summary.meanSimilarity.toFixed(3)})
+										</dd>
+									</div>
+								)}
+							</dl>
+						</aside>
 					</div>
 
 					{selected.notes.trim() && (

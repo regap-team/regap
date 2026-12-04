@@ -137,11 +137,144 @@
 	font-style: normal;
 }
 
+.result-stage {
+	display: grid;
+	grid-template-columns: minmax(0, 620px) minmax(220px, 1fr);
+	gap: 18px;
+	align-items: start;
+	margin-top: 12px;
+}
+
 .result-compare {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 300px));
 	gap: 14px;
-	margin-top: 12px;
+}
+
+.result-insight {
+	display: grid;
+	gap: 12px;
+	padding: 16px;
+	border: 1px solid var(--rg-border);
+	border-radius: 12px;
+	background: var(--rg-surface-raised);
+}
+
+.result-insight-verdict {
+	font-size: 14px;
+	line-height: 1.4;
+}
+
+.result-insight-list {
+	display: grid;
+	gap: 12px;
+	margin: 0;
+}
+
+.result-insight-list dt {
+	color: var(--rg-muted);
+	font-size: 10px;
+	font-weight: 650;
+	letter-spacing: 0.4px;
+}
+
+.result-insight-list dd {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 10px;
+	margin: 4px 0 0;
+	color: var(--rg-text);
+	font-size: 13px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+.result-insight-list small {
+	color: var(--rg-secondary);
+	font-size: 11px;
+	font-weight: 500;
+}
+
+.result-similarity-track {
+	position: relative;
+	flex: 1 1 100%;
+	height: 6px;
+	overflow: hidden;
+	border-radius: 999px;
+	background: var(--rg-border-soft);
+}
+
+.result-similarity-fill {
+	position: absolute;
+	inset: 0 auto 0 0;
+	border-radius: inherit;
+	background: var(--rg-cyan);
+}
+
+.result-browser {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	margin-top: 14px;
+}
+
+.result-filter {
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin: 0;
+	padding: 3px;
+	border: 1px solid var(--rg-border);
+	border-radius: 999px;
+}
+
+.result-filter button {
+	padding: 4px 11px;
+	border: 0;
+	border-radius: 999px;
+	background: transparent;
+	color: var(--rg-secondary);
+	font-size: 11px;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.result-filter-count {
+	margin-left: 3px;
+	color: var(--rg-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.result-filter button[aria-pressed="true"] {
+	background: var(--rg-hover);
+	color: var(--rg-text);
+}
+
+.result-filter button:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
+
+.result-stepper {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--rg-secondary);
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+}
+
+.result-stepper .icon-button {
+	width: 30px;
+	height: 30px;
+}
+
+.result-stepper .icon-button:disabled {
+	opacity: 0.4;
+	cursor: not-allowed;
 }
 
 .result-condition {
@@ -162,12 +295,18 @@
 
 .result-condition-label {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
-	gap: 8px;
+	gap: 6px 8px;
+	min-width: 0;
 }
 
 .result-correctness {
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 	padding: 2px 8px;
 	border-radius: 999px;
 	font-size: 10px;
@@ -365,6 +504,12 @@
 	image-rendering: pixelated;
 }
 
+@media (max-width: 980px) {
+	.result-stage {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
 @media (max-width: 720px) {
 	.result-summary {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -388,5 +533,254 @@
 
 	.result-condition {
 		padding: 8px;
+	}
+
+	/* Two columns are ~130px wide here: stack prediction over confidence so
+	   class names such as "automobile" never break mid-word. */
+	.result-condition figcaption {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.result-confidence {
+		text-align: left;
+	}
+
+	.result-prediction strong {
+		overflow-wrap: normal;
+		font-size: 13px;
+	}
+}
+
+/* Sidebar: never let the tip card or footer overlap the quick actions on
+   shorter laptop screens (e.g. 1440×900 projectors). */
+.regap-sidebar {
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	scrollbar-width: none;
+}
+
+.regap-sidebar > * {
+	flex-shrink: 0;
+}
+
+@media (max-height: 940px) {
+	.regap-sidebar .sidebar-feature {
+		display: none;
+	}
+}
+
+/* Long gap titles wrap as left-aligned text with the arrow kept beside them,
+   instead of centring like a button label. */
+.experiment-link {
+	max-width: 100%;
+	text-align: left;
+}
+
+.experiment-link > svg {
+	flex: 0 0 auto;
+}
+
+/* Collapsible experiment cards: long sweeps stay scannable. */
+.experiment-card.experiment-card--collapsed {
+	grid-column: auto;
+}
+
+.experiment-collapsed-summary {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 14px;
+	margin-top: 12px;
+	color: var(--rg-secondary);
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+}
+
+.experiment-collapsed-summary > span + span::before {
+	content: "·";
+	margin-right: 14px;
+	color: var(--rg-muted);
+}
+
+.experiment-toggle {
+	display: flex;
+	width: fit-content;
+	align-items: center;
+	gap: 5px;
+	margin-top: 12px;
+	padding: 6px 11px;
+	border: 1px solid var(--rg-border);
+	border-radius: 999px;
+	background: transparent;
+	color: var(--rg-secondary);
+	font-size: 11px;
+	font-weight: 650;
+	cursor: pointer;
+}
+
+.experiment-toggle:hover {
+	border-color: var(--rg-purple);
+	color: var(--rg-text);
+}
+
+/* Side-by-side comparison of every experiment that tests the same gap. */
+.series-stack {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	min-width: 0;
+	gap: 16px;
+	margin-bottom: 16px;
+}
+
+.series-panel {
+	min-width: 0;
+	padding: 21px;
+	border: 1px solid var(--rg-border);
+	border-radius: 16px;
+	background: var(--rg-surface);
+}
+
+.series-head {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+}
+
+.series-icon {
+	display: grid;
+	flex: 0 0 auto;
+	place-items: center;
+	width: 38px;
+	height: 38px;
+	border-radius: 11px;
+	background: var(--rg-hover);
+	color: var(--rg-purple);
+}
+
+.series-head h2 {
+	margin: 3px 0 4px;
+	font-size: 17px;
+	font-weight: 700;
+	letter-spacing: -0.3px;
+}
+
+.series-table-wrap {
+	max-width: 100%;
+	margin-top: 16px;
+	overflow-x: auto;
+}
+
+.series-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+}
+
+.series-table thead th {
+	padding: 0 12px 9px 0;
+	border-bottom: 1px solid var(--rg-border);
+	color: var(--rg-muted);
+	font-size: 9px;
+	font-weight: 750;
+	letter-spacing: 1.2px;
+	text-align: left;
+	text-transform: uppercase;
+	white-space: nowrap;
+}
+
+.series-table tbody th,
+.series-table td {
+	padding: 11px 12px 11px 0;
+	border-bottom: 1px solid var(--rg-border-soft);
+	color: var(--rg-text);
+	font-weight: 500;
+	text-align: left;
+	vertical-align: middle;
+	white-space: nowrap;
+}
+
+.series-table tbody tr:last-child th,
+.series-table tbody tr:last-child td {
+	border-bottom: 0;
+}
+
+.series-table tbody th strong {
+	font-weight: 700;
+}
+
+.series-setting {
+	margin-right: 6px;
+	color: var(--rg-muted);
+	font-size: 11px;
+}
+
+.series-meter {
+	display: inline-flex;
+	align-items: center;
+	gap: 9px;
+	min-width: 150px;
+}
+
+.series-meter-track {
+	position: relative;
+	flex: 1 1 auto;
+	height: 6px;
+	min-width: 80px;
+	overflow: hidden;
+	border-radius: 999px;
+	background: var(--rg-border-soft);
+}
+
+.series-meter-fill {
+	position: absolute;
+	inset: 0 auto 0 0;
+	border-radius: inherit;
+}
+
+.series-meter--flip .series-meter-fill {
+	background: var(--rg-peach);
+}
+
+.series-meter--similarity .series-meter-fill {
+	background: var(--rg-cyan);
+}
+
+.series-meter-value {
+	min-width: 44px;
+	text-align: right;
+}
+
+.series-open {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	padding: 4px 10px;
+	border: 1px solid var(--rg-border);
+	border-radius: 999px;
+	background: transparent;
+	color: var(--rg-purple);
+	font-size: 11px;
+	font-weight: 650;
+	cursor: pointer;
+}
+
+.series-open:hover {
+	background: var(--rg-hover);
+}
+
+.series-note {
+	margin-top: 12px;
+	color: var(--rg-muted);
+	font-size: 11px;
+	line-height: 1.6;
+}
+
+@media (max-width: 720px) {
+	.series-panel {
+		padding: 16px;
+	}
+
+	.series-meter {
+		min-width: 120px;
 	}
 }

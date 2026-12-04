@@ -172,10 +172,10 @@ async function run() {
 		}),
 	);
 	await page
-		.getByRole("searchbox", { name: "Search current section" })
+		.getByRole("combobox", { name: "Search current section" })
 		.fill("fixture research topic");
 	await page
-		.getByRole("searchbox", { name: "Search current section" })
+		.getByRole("combobox", { name: "Search current section" })
 		.press("Enter");
 	const scholarlyDialog = page.getByRole("dialog", {
 		name: "Find scholarly papers",
@@ -347,11 +347,16 @@ async function run() {
 	await page
 		.getByRole("button", { name: "Delete Smoke-tested experiment" })
 		.click();
-	page.once("dialog", (dialog) => dialog.accept());
 	await page
 		.locator('input[aria-label="Select Re:Gap backup JSON"]')
 		.setInputFiles(destination);
-	await page.waitForTimeout(200);
+	// A non-empty workspace asks whether to merge or replace; merging restores
+	// the deleted experiment without touching anything else.
+	await page
+		.getByRole("dialog", { name: "How should this backup be added?" })
+		.getByRole("button", { name: /Merge into my workspace/ })
+		.click();
+	await page.getByText(/Merged 1 new experiment, 1 result\./).waitFor();
 	await clickNav(page, "Experiments");
 	assert.equal(
 		await page
@@ -380,7 +385,9 @@ async function run() {
 		.getByText(/Imported 1 result from .* \(1 already recorded\)/)
 		.waitFor();
 	assert.equal(
-		await page.getByRole("button", { name: "CIFAR-10 test #7" }).count(),
+		await page
+			.getByRole("button", { name: "CIFAR-10 test #7", exact: true })
+			.count(),
 		1,
 	);
 	assert.deepEqual(errors, []);

@@ -4,7 +4,7 @@
 
 Re:Gap helps researchers organize literature, inspect limitations, explore candidate research gaps, and translate research questions into concrete experiment plans. Its interactive perspective graph displays links between papers and gap candidates.
 
-> **Scope:** Re:Gap supports real scholarly search/import and a human-reviewed evidence workflow. Bundled examples are fictional, labeled and hidden by default (use **Show sample data** to bring them back). Metadata retrieval does not verify scientific claims; source passages and gap decisions need human review. Records stay in this browser unless exported. There is no automatic PDF/AI analysis, authentication, or shared database yet.
+> **Scope:** Re:Gap supports real scholarly search/import and a human-reviewed evidence workflow. Bundled examples are fictional, labeled and hidden by default (use **Show sample data** to bring them back). Metadata retrieval does not verify scientific claims; source passages and gap decisions need human review. Records stay in this browser unless you export them or turn on optional team sync. PDFs are read in the browser; there is no automatic AI analysis of papers.
 
 ## What works
 
@@ -17,9 +17,14 @@ Re:Gap helps researchers organize literature, inspect limitations, explore candi
 - **Gap explorer:** Create your own candidate research questions, link them to papers, inspect evidence, shortlist ideas, delete your own candidates, and create experiments from them. Custom gaps are saved locally. The graph prioritizes papers linked to the visible gaps.
 - **Experiment planning:** Save hypotheses, baselines, and success metrics; track status as planned, in progress, or completed; delete plans.
 - **Result comparison:** On any experiment, **Record result** logs one sample's original vs. adversarially perturbed outcome (attack, ε, predicted label, confidence, an optional Grad-CAM heatmap image and an optional heatmap similarity score). Results appear in a side-by-side panel with per-experiment totals: how often the prediction changed, mean confidence shift and mean similarity. Heatmaps are downscaled to 256 px in the browser so they fit in local storage.
+- **PDF reader:** On a real paper, **Open PDF reader** loads a PDF you own (kept in this browser's IndexedDB, never uploaded). Select text on the page to save it as a source-checked passage with the page number filled in, set the printed number of the first PDF page so citations use journal page numbers, and use **Check saved quotes** to confirm each saved passage appears in the PDF word for word.
+- **Search and filters:** The top search lists matching papers, passages, gaps and experiments as you type (arrow keys and Enter to open one). The library, gap explorer and trace view each have filters, for example papers with unchecked passages, gaps that still need evidence, or incomplete trace chains.
+- **BibTeX and trace report:** **BibTeX** in the library downloads `regap-references.bib` for your real papers. **Print report** in the trace view opens a printable traceability report (paper → passage → gap → experiment → results) that can be saved as PDF.
+- **Merge on import:** **Import backup** asks whether to merge the backup into the current workspace (records are combined by ID and nothing is deleted) or replace it.
+- **Team sync (optional):** When the deployment has a database configured, teammates can create accounts, create or join a team with a join code, and sync a shared team workspace. Sync merges both sides and never deletes records. Without the database the app works exactly as before, offline and local-first.
 - **Usability:** Dark/light theme, responsive navigation, keyboard search (**⌘/Ctrl + K** or **/**), draggable graph with keyboard rotation (arrow keys while a graph control is focused), reduced-motion support, and validated JSON export/import of locally stored user data.
 
-All interactive state is stored in browser `localStorage` (per browser/device). It is **not synchronized** across teammates or sessions on different devices. Exported JSON can be re-imported using **Import backup**. Import validates the version and linked records, then asks for confirmation before replacing local workspace content. It includes custom papers, custom candidate gaps, shortlists, and experiment plans.
+All interactive state is stored in browser `localStorage` (per browser/device) first. Team sync, when configured, copies it to a shared team workspace on the server on request. Exported JSON can be re-imported using **Import backup**. Import validates the version and linked records, then asks whether to merge or replace. It includes custom papers, custom candidate gaps, shortlists, and experiment plans.
 
 The graph uses native WebGL with a fallback, displaying up to **16 gaps, 28 papers and 12 experiments** at once. The full collection remains accessible in the library and gap explorer. These limits do not establish large-network performance.
 
@@ -70,6 +75,16 @@ Run the data regression tests directly with:
 pnpm test:unit
 ```
 
+### Team sync configuration
+
+Team sync needs a Redis database reachable over REST (Upstash) and a session secret. Without them `/api/cloud/status` reports `configured: false` and the app stays local-only.
+
+1. In Vercel, open the project → **Storage** → **Create Database** → **Upstash for Redis** (free plan) and connect it to this project. Vercel adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` (the `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` names also work).
+2. Add `REGAP_SESSION_SECRET`, a random value of at least 32 characters (for example the output of `openssl rand -base64 32`), for Production and Preview.
+3. Redeploy.
+
+Passwords are hashed with scrypt, sessions use a signed httpOnly cookie, and write requests must come from the same site. A team workspace is limited to about 4 MB, so large Grad-CAM image sets may need to stay local. To try sync locally without a database run `REGAP_DEV_MEMORY_STORE=1 pnpm --filter web dev` (data is lost when the server stops; never used in production).
+
 ## Deploy on your own domain
 
 The app has no hardcoded hostnames.
@@ -78,7 +93,7 @@ The app has no hardcoded hostnames.
 2. Optionally add `OPENALEX_API_KEY` as a server environment variable, then deploy.
 3. For a custom domain, add it under **Project → Settings → Domains**, create the DNS records Vercel shows, set `NEXT_PUBLIC_SITE_URL=https://your-domain` and redeploy.
 
-Any Node.js 24 host also works: `pnpm install --frozen-lockfile && pnpm exec turbo run build --filter=web && pnpm --filter web start`. Security headers are set in `apps/web/next.config.js`. Records stay in each visitor's browser, so a deployment stores no research data on the server.
+Any Node.js 24 host also works: `pnpm install --frozen-lockfile && pnpm exec turbo run build --filter=web && pnpm --filter web start`. Security headers are set in `apps/web/next.config.js`. Records stay in each visitor's browser unless team sync is configured and used.
 
 ## Repository structure
 
@@ -127,9 +142,9 @@ For a manual release check, see [the acceptance checklist](docs/FRONTEND_QA.md).
 ## Next milestones
 
 1. Evaluate the core workflow on 10–20 real papers with manually checked evidence and known counterexamples.
-2. Introduce user accounts, database persistence, and shared team workspaces.
-3. Extend manual passage capture to PDF text extraction and page-linked annotations, then evaluate any AI assistance against reviewed sources.
+2. Add team roles, per-record history and live updates on top of the shared team workspace.
+3. Evaluate any AI assistance for passage suggestions against reviewed sources in the PDF reader.
 4. Build novelty-check workflows that actively search for contradicting related work, with confidence justified by sources.
-5. Create unit, integration, accessibility, and end-to-end coverage before a production launch.
+5. Extend unit and end-to-end coverage (accessibility audits, team sync in CI) before a production launch.
 
 **Research safeguard:** An inferred research gap is a *hypothesis* until verified through a literature review. Re:Gap must not label generated claims as proven novelty.
