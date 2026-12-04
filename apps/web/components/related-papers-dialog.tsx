@@ -17,12 +17,12 @@ type Tab = "references" | "citedBy" | "similar";
 const TABS: Array<{ id: Tab; label: string; empty: string }> = [
 	{
 		id: "references",
-		label: "Cited by this paper",
+		label: "What it cites",
 		empty: "No reference list is available for this paper.",
 	},
 	{
 		id: "citedBy",
-		label: "Papers citing it",
+		label: "What cites it",
 		empty: "No citing papers were found yet.",
 	},
 	{

@@ -53,6 +53,7 @@ import {
 } from "@/components/experiment-series";
 import { GapDiscussion } from "@/components/gap-discussion";
 import { GapReviewPanel } from "@/components/gap-review-panel";
+import { GapSuggestionsDialog } from "@/components/gap-suggestions-dialog";
 import {
 	flattenResults,
 	GlobalSearchResults,
@@ -334,6 +335,8 @@ export function ImmersiveWorkspace() {
 	const [gapToEdit, setGapToEdit] = useState<Gap | null>(null);
 	const [showExperimentForm, setShowExperimentForm] = useState(false);
 	const [showImportRuns, setShowImportRuns] = useState(false);
+	const [showSuggestions, setShowSuggestions] = useState(false);
+	const [gapDraft, setGapDraft] = useState<Partial<Gap> | null>(null);
 	const [editingExperimentId, setEditingExperimentId] = useState<string | null>(
 		null,
 	);
@@ -694,6 +697,7 @@ export function ImmersiveWorkspace() {
 		});
 		setShowAddGap(false);
 		setGapToEdit(null);
+		setGapDraft(null);
 		navigate("gaps");
 		inspectGap(gap.id);
 	}
@@ -1907,6 +1911,15 @@ export function ImmersiveWorkspace() {
 											· {savedGapIds.length} shortlisted
 										</span>
 									</div>
+									<button
+										type="button"
+										className="ghost-button toolbar-action"
+										disabled={!dataReady}
+										onClick={() => setShowSuggestions(true)}
+										title="Propose candidate gaps from the passages saved on your papers"
+									>
+										<Sparkles size={15} /> Suggest gaps
+									</button>
 									<fieldset
 										className="gap-filter-controls"
 										aria-label="Filter gaps"
@@ -2557,14 +2570,34 @@ export function ImmersiveWorkspace() {
 				)}
 			</div>
 
+			{showSuggestions && (
+				<GapSuggestionsDialog
+					papers={customPapers}
+					onUse={(suggestion) => {
+						setGapToEdit(null);
+						setGapDraft({
+							title: suggestion.title,
+							description: suggestion.question,
+							nextStep: suggestion.nextStep,
+							sourceIds: suggestion.paperIds,
+							evidenceIds: suggestion.evidenceIds,
+						});
+						setShowSuggestions(false);
+						setShowAddGap(true);
+					}}
+					onClose={() => setShowSuggestions(false)}
+				/>
+			)}
 			{showAddGap && (
 				<AddGapDialog
-					key={gapToEdit?.id ?? "new"}
+					key={gapToEdit?.id ?? (gapDraft ? "draft" : "new")}
 					initialGap={gapToEdit}
+					draft={gapDraft}
 					papers={papers}
 					onClose={() => {
 						setShowAddGap(false);
 						setGapToEdit(null);
+						setGapDraft(null);
 					}}
 					onCreate={createGap}
 				/>
