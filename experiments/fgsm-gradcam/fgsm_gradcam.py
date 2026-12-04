@@ -711,11 +711,15 @@ def make_figures(clean, keep, x, y, idx, unrelated, metrics, out_dir: Path, args
         plt.close(fig)
 
 
-def to_data_url(rgb: np.ndarray, size: int, quality: int) -> str:
-    image = Image.fromarray((rgb * 255).round().astype(np.uint8)).resize((size, size), Image.NEAREST)
+def to_data_url(rgb: np.ndarray, size: int) -> str:
+    # Lossless PNG: JPEG smears 32x32 pixels once the browser scales them up.
+    # ReGap draws these with crisp pixel edges, so the native size is enough.
+    image = Image.fromarray((rgb * 255).round().astype(np.uint8))
+    if image.size != (size, size):
+        image = image.resize((size, size), Image.NEAREST)
     buffer = io.BytesIO()
-    image.save(buffer, format="JPEG", quality=quality, optimize=True)
-    return "data:image/jpeg;base64," + base64.b64encode(buffer.getvalue()).decode()
+    image.save(buffer, format="PNG", optimize=True)
+    return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode()
 
 
 def export_regap(clean, keep, x, y, idx, metrics, out_dir: Path, args) -> None:
@@ -747,12 +751,12 @@ def export_regap(clean, keep, x, y, idx, metrics, out_dir: Path, args) -> None:
                 "original": {
                     "predictedLabel": CLASSES[clean.preds[i]],
                     "confidence": round(float(clean.conf[i]), 4),
-                    "heatmap": to_data_url(overlay(x[i], clean.cams[i]), args.heatmap_px, 85),
+                    "heatmap": to_data_url(overlay(x[i], clean.cams[i]), args.heatmap_px),
                 },
                 "perturbed": {
                     "predictedLabel": CLASSES[cond.preds[i]],
                     "confidence": round(float(cond.conf[i]), 4),
-                    "heatmap": to_data_url(overlay(xp, cond.cams[i]), args.heatmap_px, 85),
+                    "heatmap": to_data_url(overlay(xp, cond.cams[i]), args.heatmap_px),
                 },
                 "similarity": {"metric": "SSIM", "value": round(float(per["ssim"][i]), 4)},
                 "notes": (
@@ -837,7 +841,7 @@ def main() -> None:
     parser.add_argument("--epsilons", nargs="+", default=DEFAULT_EPSILONS)
     parser.add_argument("--stealth-ssim", type=float, default=0.8)
     parser.add_argument("--regap-samples", type=int, default=20, help="results logged per ReGap experiment (<=50)")
-    parser.add_argument("--heatmap-px", type=int, default=96)
+    parser.add_argument("--heatmap-px", type=int, default=32)
     parser.add_argument("--threads", type=int, default=0, help="CPU threads (0 = torch default)")
     args = parser.parse_args()
     if args.threads:

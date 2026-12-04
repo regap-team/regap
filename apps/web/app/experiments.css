@@ -364,33 +364,65 @@
 	font-style: italic;
 }
 
-.result-prediction,
-.result-confidence {
+.result-class-labels {
+	grid-column: 1 / -1;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+	align-items: end;
+	gap: 6px;
+	padding: 8px 10px;
+	border: 1px solid var(--rg-border-soft);
+	border-radius: 8px;
+	background: var(--rg-surface-raised);
+}
+
+.result-class {
 	display: grid;
 	gap: 2px;
 	min-width: 0;
 }
 
-.result-confidence {
+.result-class--predicted {
 	text-align: right;
 }
 
-.result-prediction > span,
+.result-class > span,
 .result-confidence > span {
 	color: var(--rg-muted);
 	font-size: 10px;
 }
 
-.result-prediction strong {
-	overflow-wrap: anywhere;
+.result-class strong {
+	overflow: hidden;
 	color: var(--rg-text);
 	font-size: 14px;
 	font-weight: 680;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.result-class--predicted.is-wrong strong {
+	color: var(--rg-peach);
+}
+
+.result-class-arrow {
+	padding-bottom: 1px;
+	color: var(--rg-muted);
+	font-size: 13px;
+}
+
+.result-confidence {
+	grid-column: 1 / -1;
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 8px;
+	min-width: 0;
 }
 
 .result-confidence strong {
 	color: var(--rg-text);
-	font-size: 14px;
+	font-size: 13px;
 	font-weight: 680;
 	font-variant-numeric: tabular-nums;
 }
@@ -541,18 +573,27 @@
 		min-height: 44px;
 	}
 
-	/* Two columns are ~130px wide here: stack prediction over confidence so
-	   class names such as "automobile" never break mid-word. */
+	/* Two columns are ~130px wide here: stack true over predicted class so
+	   names such as "automobile" never break mid-word. */
 	.result-condition figcaption {
 		grid-template-columns: minmax(0, 1fr);
 	}
 
-	.result-confidence {
+	.result-class-labels {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 6px;
+		padding: 6px 8px;
+	}
+
+	.result-class-arrow {
+		display: none;
+	}
+
+	.result-class--predicted {
 		text-align: left;
 	}
 
-	.result-prediction strong {
-		overflow-wrap: normal;
+	.result-class strong {
 		font-size: 13px;
 	}
 }
