@@ -60,6 +60,7 @@ export function EvidenceCard({
 }) {
 	return (
 		<article
+			data-evidence-id={evidence.id}
 			className={`evidence-card evidence-card--${evidence.kind}`}
 			aria-label={`${evidenceKindLabels[evidence.kind]} from ${paper.title}`}
 		>

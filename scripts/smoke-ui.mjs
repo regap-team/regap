@@ -172,10 +172,10 @@ async function run() {
 		}),
 	);
 	await page
-		.getByRole("searchbox", { name: "Search current section" })
+		.getByRole("combobox", { name: "Search current section" })
 		.fill("fixture research topic");
 	await page
-		.getByRole("searchbox", { name: "Search current section" })
+		.getByRole("combobox", { name: "Search current section" })
 		.press("Enter");
 	const scholarlyDialog = page.getByRole("dialog", {
 		name: "Find scholarly papers",

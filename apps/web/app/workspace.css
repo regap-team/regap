@@ -385,7 +385,7 @@
 .global-search input::placeholder {
 	color: var(--rg-muted);
 }
-.global-search span {
+.global-search > span {
 	display: inline-flex;
 	align-items: center;
 	gap: 2px;
@@ -1229,6 +1229,7 @@
 }
 .collection-toolbar {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
 	flex-wrap: wrap;
@@ -2025,7 +2026,7 @@
 	.global-search > svg {
 		width: 15px;
 	}
-	.global-search span,
+	.global-search > span,
 	.header-control:first-of-type,
 	.topbar-avatar {
 		display: none;
@@ -2267,6 +2268,7 @@
 /* Research shortlist filtering and backup validation feedback */
 .gap-filter-controls {
 	display: inline-flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: 5px;
 	padding: 4px;

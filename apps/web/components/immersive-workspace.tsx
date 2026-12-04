@@ -46,6 +46,10 @@ import {
 	ExperimentSeries,
 } from "@/components/experiment-series";
 import { GapReviewPanel } from "@/components/gap-review-panel";
+import {
+	flattenResults,
+	GlobalSearchResults,
+} from "@/components/global-search-results";
 import { ImportBackupDialog } from "@/components/import-backup-dialog";
 import { PaperSearchDialog } from "@/components/paper-search-dialog";
 import {
@@ -84,6 +88,7 @@ import type { Evidence, GapReview } from "@/lib/research-models";
 import { buildResearchReport } from "@/lib/research-report";
 import { findDuplicatePaper } from "@/lib/scholarly-search";
 import { buildTraceChains } from "@/lib/traceability";
+import { type SearchHit, searchWorkspace } from "@/lib/workspace-search";
 import {
 	describeMerge,
 	mergeWorkspaces,
@@ -286,7 +291,15 @@ export function ImmersiveWorkspace() {
 	const [showAddGap, setShowAddGap] = useState(false);
 	const [gapToEdit, setGapToEdit] = useState<Gap | null>(null);
 	const [showExperimentForm, setShowExperimentForm] = useState(false);
-	const [gapFilter, setGapFilter] = useState<"all" | "saved">("all");
+	const [gapFilter, setGapFilter] = useState<
+		"all" | "saved" | "traced" | "needs-evidence"
+	>("all");
+	const [paperFilter, setPaperFilter] = useState<
+		"all" | "passages" | "unchecked" | "imported"
+	>("all");
+	const [traceFilter, setTraceFilter] = useState<
+		"all" | "complete" | "incomplete"
+	>("all");
 	const [importError, setImportError] = useState<string | null>(null);
 	const [pendingImport, setPendingImport] = useState<{
 		fileName: string;
@@ -378,13 +391,32 @@ export function ImmersiveWorkspace() {
 		[customGaps, visibleSamples],
 	);
 	const normalizedQuery = query.trim().toLowerCase();
+	const [searchOpen, setSearchOpen] = useState(false);
+	const [searchIndex, setSearchIndex] = useState(-1);
+	const searchResults = useMemo(
+		() =>
+			query.trim().length >= 2
+				? searchWorkspace({ papers, gaps, experiments }, query)
+				: null,
+		[papers, gaps, experiments, query],
+	);
+	const searchHits = searchResults ? flattenResults(searchResults) : [];
+	const showSearchResults = searchOpen && searchResults !== null;
 	const filteredPapers = useMemo(() => {
 		return papers
-			.filter((paper) =>
-				`${paper.title} ${paper.authors} ${paper.summary} ${paper.venue}`
+			.filter((paper) => {
+				const passages = paper.evidence ?? [];
+				if (paperFilter === "passages" && passages.length === 0) return false;
+				if (
+					paperFilter === "unchecked" &&
+					!passages.some((evidence) => !evidence.verified)
+				)
+					return false;
+				if (paperFilter === "imported" && !paper.provenance) return false;
+				return `${paper.title} ${paper.authors} ${paper.summary} ${paper.venue}`
 					.toLowerCase()
-					.includes(normalizedQuery),
-			)
+					.includes(normalizedQuery);
+			})
 			.sort((a, b) =>
 				sort === "title"
 					? a.title.localeCompare(b.title)
@@ -392,10 +424,22 @@ export function ImmersiveWorkspace() {
 						? a.year - b.year
 						: b.year - a.year,
 			);
-	}, [papers, normalizedQuery, sort]);
+	}, [papers, normalizedQuery, sort, paperFilter]);
+	const traceChains = useMemo(
+		() => buildTraceChains(papers, gaps, experiments),
+		[papers, gaps, experiments],
+	);
+	const chainByGap = new Map(traceChains.map((chain) => [chain.gap.id, chain]));
+	const gapMatchesFilter = (gap: Gap) => {
+		const chain = chainByGap.get(gap.id);
+		if (gapFilter === "saved") return savedGapIds.includes(gap.id);
+		if (gapFilter === "traced") return chain?.completeStages.length === 4;
+		if (gapFilter === "needs-evidence") return !chain?.evidence.length;
+		return true;
+	};
 	const filteredGaps = gaps.filter(
 		(gap) =>
-			(gapFilter !== "saved" || savedGapIds.includes(gap.id)) &&
+			gapMatchesFilter(gap) &&
 			`${gap.title} ${gap.description} ${gap.nextStep}`
 				.toLowerCase()
 				.includes(normalizedQuery),
@@ -422,21 +466,20 @@ export function ImmersiveWorkspace() {
 			? gaps.find((gap) => gap.id === inspection.id)
 			: undefined;
 	const shortlistedGaps = gaps.filter((gap) => savedGapIds.includes(gap.id));
-	const traceChains = useMemo(
-		() => buildTraceChains(papers, gaps, experiments),
-		[papers, gaps, experiments],
-	);
-	const filteredTraceChains = traceChains.filter((chain) =>
-		[
-			chain.gap.title,
-			chain.gap.description,
-			...chain.papers.map((paper) => `${paper.title} ${paper.authors}`),
-			...chain.evidence.map(({ evidence }) => evidence.quote),
-			...chain.experiments.map((experiment) => experiment.title),
-		]
-			.join(" ")
-			.toLowerCase()
-			.includes(normalizedQuery),
+	const filteredTraceChains = traceChains.filter(
+		(chain) =>
+			(traceFilter === "all" ||
+				(traceFilter === "complete") === (chain.completeStages.length === 4)) &&
+			[
+				chain.gap.title,
+				chain.gap.description,
+				...chain.papers.map((paper) => `${paper.title} ${paper.authors}`),
+				...chain.evidence.map(({ evidence }) => evidence.quote),
+				...chain.experiments.map((experiment) => experiment.title),
+			]
+				.join(" ")
+				.toLowerCase()
+				.includes(normalizedQuery),
 	);
 	const selectedGapChain = selectedGap
 		? traceChains.find((chain) => chain.gap.id === selectedGap.id)
@@ -491,8 +534,11 @@ export function ImmersiveWorkspace() {
 
 	function navigate(next: View) {
 		setView(next);
+		setNotice(null);
 		setQuery("");
 		setGapFilter("all");
+		setPaperFilter("all");
+		setTraceFilter("all");
 		setMenuOpen(false);
 		setInspectorOpen(false);
 	}
@@ -505,6 +551,33 @@ export function ImmersiveWorkspace() {
 				.getElementById(`experiment-${id}`)
 				?.scrollIntoView({ behavior: "smooth", block: "center" }),
 		);
+	}
+
+	function pickSearchHit(hit: SearchHit) {
+		setSearchOpen(false);
+		setSearchIndex(-1);
+		if (hit.kind === "paper" || hit.kind === "evidence") {
+			navigate("library");
+			inspectPaper(hit.kind === "paper" ? hit.id : hit.paperId);
+			if (hit.kind === "evidence")
+				// Wait for the inspector to render, then bring the passage into view.
+				window.setTimeout(() => {
+					const card = document.querySelector<HTMLElement>(
+						`.regap-inspector [data-evidence-id="${CSS.escape(hit.id)}"]`,
+					);
+					if (!card) return;
+					card.scrollIntoView({ behavior: "smooth", block: "center" });
+					card.classList.add("evidence-card--flash");
+					window.setTimeout(
+						() => card.classList.remove("evidence-card--flash"),
+						1800,
+					);
+				}, 120);
+		} else if (hit.kind === "gap") {
+			navigate("gaps");
+			inspectGap(hit.id);
+		} else showExperiment(hit.id);
+		searchRef.current?.blur();
 	}
 
 	function viewShortlist() {
@@ -925,8 +998,8 @@ export function ImmersiveWorkspace() {
 		setInspectorOpen(false);
 		setInspection(null);
 		setPendingImport(null);
-		setNotice(message);
 		navigate("overview");
+		setNotice(message);
 	}
 
 	function mergePendingImport() {
@@ -1201,12 +1274,65 @@ export function ImmersiveWorkspace() {
 								<input
 									ref={searchRef}
 									type="search"
+									role="combobox"
 									value={query}
-									onChange={(event) => setQuery(event.target.value)}
+									onChange={(event) => {
+										setQuery(event.target.value);
+										setSearchOpen(true);
+										setSearchIndex(-1);
+									}}
+									onFocus={() => setSearchOpen(true)}
+									onBlur={() => setSearchOpen(false)}
+									onKeyDown={(event) => {
+										if (!showSearchResults) return;
+										if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+											event.preventDefault();
+											const count = searchHits.length;
+											if (count === 0) return;
+											setSearchIndex((current) =>
+												event.key === "ArrowDown"
+													? (current + 1) % count
+													: (current - 1 + count) % count,
+											);
+										} else if (event.key === "Enter" && searchIndex >= 0) {
+											const hit = searchHits[searchIndex];
+											if (hit) {
+												event.preventDefault();
+												pickSearchHit(hit);
+											}
+										} else if (event.key === "Escape") {
+											setSearchOpen(false);
+										}
+									}}
 									aria-label="Search current section"
+									aria-autocomplete="list"
+									aria-expanded={showSearchResults}
+									aria-controls="workspace-search-results"
+									aria-activedescendant={
+										showSearchResults && searchIndex >= 0
+											? `workspace-search-results-option-${searchIndex}`
+											: undefined
+									}
 									placeholder="Search…"
-									title="Typing filters saved items. Press Enter to search scholarly papers online."
+									title="Typing filters saved items and lists matches from papers, passages, gaps and experiments. Press Enter to search scholarly papers online."
 								/>
+								{showSearchResults && searchResults && (
+									<GlobalSearchResults
+										id="workspace-search-results"
+										query={query.trim()}
+										results={searchResults}
+										activeIndex={searchIndex}
+										onPick={pickSearchHit}
+										onSearchOnline={() => {
+											setSearchOpen(false);
+											if (dataReady)
+												setPaperSearch({
+													query: query.trim(),
+													autoSearch: query.trim().length >= 3,
+												});
+										}}
+									/>
+								)}
 								<span>
 									<Command size={12} /> K
 								</span>
@@ -1353,6 +1479,28 @@ export function ImmersiveWorkspace() {
 											· {customPapers.length} added by you
 										</span>
 									</div>
+									<fieldset
+										className="gap-filter-controls"
+										aria-label="Filter papers"
+									>
+										{(
+											[
+												["all", "All"],
+												["passages", "With passages"],
+												["unchecked", "Unchecked passages"],
+												["imported", "Imported"],
+											] as const
+										).map(([value, label]) => (
+											<button
+												key={value}
+												type="button"
+												aria-pressed={paperFilter === value}
+												onClick={() => setPaperFilter(value)}
+											>
+												{label}
+											</button>
+										))}
+									</fieldset>
 									<label className="sort-field">
 										Sort by{" "}
 										<select
@@ -1427,6 +1575,20 @@ export function ImmersiveWorkspace() {
 										>
 											<Bookmark size={14} /> Shortlisted ({savedGapIds.length})
 										</button>
+										<button
+											type="button"
+											aria-pressed={gapFilter === "traced"}
+											onClick={() => setGapFilter("traced")}
+										>
+											Fully traced
+										</button>
+										<button
+											type="button"
+											aria-pressed={gapFilter === "needs-evidence"}
+											onClick={() => setGapFilter("needs-evidence")}
+										>
+											Needs evidence
+										</button>
 									</fieldset>
 								</div>
 								<div className="gaps-grid">
@@ -1479,12 +1641,56 @@ export function ImmersiveWorkspace() {
 							(filteredTraceChains.length === 0 && normalizedQuery ? (
 								<EmptySearch query={query} />
 							) : (
-								<TraceabilityPipeline
-									chains={filteredTraceChains}
-									onSelectPaper={inspectPaper}
-									onSelectGap={inspectGap}
-									onSelectExperiment={showExperiment}
-								/>
+								<>
+									{traceChains.length > 0 && (
+										<div className="collection-toolbar">
+											<div>
+												<span className="collection-count">
+													{filteredTraceChains.length}{" "}
+													{filteredTraceChains.length === 1
+														? "chain"
+														: "chains"}
+												</span>
+												<span className="collection-subtitle">
+													·{" "}
+													{
+														traceChains.filter(
+															(chain) => chain.completeStages.length === 4,
+														).length
+													}{" "}
+													fully traced
+												</span>
+											</div>
+											<fieldset
+												className="gap-filter-controls"
+												aria-label="Filter research chains"
+											>
+												{(
+													[
+														["all", "All chains"],
+														["complete", "Fully traced"],
+														["incomplete", "Missing a stage"],
+													] as const
+												).map(([value, label]) => (
+													<button
+														key={value}
+														type="button"
+														aria-pressed={traceFilter === value}
+														onClick={() => setTraceFilter(value)}
+													>
+														{label}
+													</button>
+												))}
+											</fieldset>
+										</div>
+									)}
+									<TraceabilityPipeline
+										chains={filteredTraceChains}
+										onSelectPaper={inspectPaper}
+										onSelectGap={inspectGap}
+										onSelectExperiment={showExperiment}
+									/>
+								</>
 							))}
 
 						{view === "experiments" && (

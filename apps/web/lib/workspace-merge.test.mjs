@@ -122,7 +122,9 @@ test("merging keeps local records and adds new ones from the backup", () => {
 test("an older gap edit in the backup does not overwrite a newer local edit", () => {
 	const current = {
 		customPapers: [paper("manual-a", [passage("evidence-a1")])],
-		customGaps: [gap({ title: "Local", updatedAt: "2026-12-03T00:00:00.000Z" })],
+		customGaps: [
+			gap({ title: "Local", updatedAt: "2026-12-03T00:00:00.000Z" }),
+		],
 		savedGapIds: [],
 		experiments: [],
 	};
