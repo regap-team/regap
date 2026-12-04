@@ -33,6 +33,20 @@ export function cloudConfig(): CloudConfig | null {
 	return store && secret ? { store, secret } : null;
 }
 
+/** Names of the missing server settings (never their values). */
+export function missingCloudSettings(): string[] {
+	const missing: string[] = [];
+	if (!getCloudStore())
+		missing.push("UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN");
+	if (!sessionSecret())
+		missing.push(
+			process.env.REGAP_SESSION_SECRET
+				? "REGAP_SESSION_SECRET (must be at least 32 characters)"
+				: "REGAP_SESSION_SECRET",
+		);
+	return missing;
+}
+
 export function notConfigured() {
 	return Response.json(
 		{

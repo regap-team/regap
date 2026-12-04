@@ -1,4 +1,9 @@
-import { cloudConfig, currentUser, errorResponse } from "@/lib/cloud/http";
+import {
+	cloudConfig,
+	currentUser,
+	errorResponse,
+	missingCloudSettings,
+} from "@/lib/cloud/http";
 import { listTeams, toPublicUser } from "@/lib/cloud/service";
 
 export const dynamic = "force-dynamic";
@@ -6,7 +11,12 @@ export const dynamic = "force-dynamic";
 export async function GET() {
 	const config = cloudConfig();
 	if (!config)
-		return Response.json({ configured: false, user: null, teams: [] });
+		return Response.json({
+			configured: false,
+			missing: missingCloudSettings(),
+			user: null,
+			teams: [],
+		});
 	try {
 		const user = await currentUser(config);
 		return Response.json({
