@@ -17,6 +17,7 @@ import {
 	Eye,
 	EyeOff,
 	FileSearch,
+	FileText,
 	FlaskConical,
 	FolderSearch,
 	GitCommitHorizontal,
@@ -53,6 +54,7 @@ import {
 } from "@/components/global-search-results";
 import { ImportBackupDialog } from "@/components/import-backup-dialog";
 import { PaperSearchDialog } from "@/components/paper-search-dialog";
+import { PdfReader } from "@/components/pdf-reader";
 import {
 	TraceabilityPipeline,
 	TraceStrip,
@@ -309,6 +311,7 @@ export function ImmersiveWorkspace() {
 		records: WorkspaceRecords;
 	} | null>(null);
 	const [notice, setNotice] = useState<string | null>(null);
+	const [pdfPaperId, setPdfPaperId] = useState<string | null>(null);
 	const [appearance, setAppearance] = usePersistentState<"dark" | "light">(
 		"regap:appearance:v1",
 		"light",
@@ -665,6 +668,22 @@ export function ImmersiveWorkspace() {
 								evidence.kind === "limitation"
 									? (evidence.note || evidence.quote).slice(0, 2000)
 									: paper.limitation,
+						}
+					: paper,
+			),
+		);
+	}
+
+	function verifyEvidence(paperId: string, evidenceId: string) {
+		if (!dataReady) return;
+		setCustomPapers((previous) =>
+			previous.map((paper) =>
+				paper.id === paperId
+					? {
+							...paper,
+							evidence: (paper.evidence ?? []).map((item) =>
+								item.id === evidenceId ? { ...item, verified: true } : item,
+							),
 						}
 					: paper,
 			),
@@ -2022,6 +2041,15 @@ export function ImmersiveWorkspace() {
 									</p>
 								)}
 								{isUserPaper(selectedPaper) && (
+									<button
+										type="button"
+										className="ghost-button pdf-open-button"
+										onClick={() => setPdfPaperId(selectedPaper.id)}
+									>
+										<FileText size={16} /> Open PDF reader
+									</button>
+								)}
+								{isUserPaper(selectedPaper) && (
 									<EvidencePanel
 										key={selectedPaper.id}
 										paper={selectedPaper}
@@ -2196,6 +2224,18 @@ export function ImmersiveWorkspace() {
 					onCreate={createGap}
 				/>
 			)}
+			{pdfPaperId &&
+				(() => {
+					const paper = customPapers.find((item) => item.id === pdfPaperId);
+					return paper ? (
+						<PdfReader
+							paper={paper}
+							onAddEvidence={(evidence) => addEvidence(paper.id, evidence)}
+							onVerifyEvidence={(id) => verifyEvidence(paper.id, id)}
+							onClose={() => setPdfPaperId(null)}
+						/>
+					) : null;
+				})()}
 			{pendingImport && (
 				<ImportBackupDialog
 					fileName={pendingImport.fileName}
