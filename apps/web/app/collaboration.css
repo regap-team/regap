@@ -263,3 +263,32 @@
 	justify-content: center;
 	gap: 10px;
 }
+
+.related-tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 4px 0 6px;
+}
+.related-tabs button {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 7px 11px;
+	border: 1px solid var(--rg-border);
+	border-radius: 999px;
+	background: transparent;
+	color: var(--rg-secondary);
+	font-size: 12px;
+	font-weight: 650;
+	cursor: pointer;
+}
+.related-tabs button.is-active {
+	border-color: var(--rg-purple);
+	background: var(--rg-hover);
+	color: var(--rg-text);
+}
+.related-tabs span {
+	color: var(--rg-muted);
+	font-weight: 550;
+}

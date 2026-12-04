@@ -26,6 +26,7 @@ import {
 	Menu,
 	Moon,
 	MoreHorizontal,
+	Network,
 	PanelRightClose,
 	PanelRightOpen,
 	Pencil,
@@ -63,6 +64,7 @@ import {
 } from "@/components/import-runs-dialog";
 import { PaperSearchDialog } from "@/components/paper-search-dialog";
 import { PdfReader } from "@/components/pdf-reader";
+import { RelatedPapersDialog } from "@/components/related-papers-dialog";
 import {
 	isTeamLink,
 	type TeamLink,
@@ -351,6 +353,7 @@ export function ImmersiveWorkspace() {
 	} | null>(null);
 	const [notice, setNotice] = useState<string | null>(null);
 	const [pdfPaperId, setPdfPaperId] = useState<string | null>(null);
+	const [relatedPaper, setRelatedPaper] = useState<Paper | null>(null);
 	const [teamLink, setTeamLink] = usePersistentState<TeamLink | null>(
 		"regap:team-link",
 		null,
@@ -2361,6 +2364,15 @@ export function ImmersiveWorkspace() {
 									</button>
 								)}
 								{isUserPaper(selectedPaper) && (
+									<button
+										type="button"
+										className="ghost-button pdf-open-button"
+										onClick={() => setRelatedPaper(selectedPaper)}
+									>
+										<Network size={16} /> Find related papers
+									</button>
+								)}
+								{isUserPaper(selectedPaper) && (
 									<EvidencePanel
 										key={selectedPaper.id}
 										paper={selectedPaper}
@@ -2555,6 +2567,14 @@ export function ImmersiveWorkspace() {
 						setGapToEdit(null);
 					}}
 					onCreate={createGap}
+				/>
+			)}
+			{relatedPaper && (
+				<RelatedPapersDialog
+					paper={relatedPaper}
+					papers={allPapers}
+					onImport={importScholarlyPaper}
+					onClose={() => setRelatedPaper(null)}
 				/>
 			)}
 			{showImportRuns && (
