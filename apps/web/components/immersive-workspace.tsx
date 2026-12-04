@@ -802,6 +802,23 @@ export function ImmersiveWorkspace() {
 		return true;
 	}
 
+	function importExperimentResults(
+		experimentId: string,
+		results: ExperimentResult[],
+	) {
+		const next = experiments.map((experiment) =>
+			experiment.id === experimentId
+				? {
+						...experiment,
+						results: [...(experiment.results ?? []), ...results],
+					}
+				: experiment,
+		);
+		if (JSON.stringify(next).length > 3_500_000) return false;
+		setExperiments(next);
+		return true;
+	}
+
 	function removeExperimentResult(experimentId: string, resultId: string) {
 		setExperiments((previous) =>
 			previous.map((experiment) =>
@@ -1482,6 +1499,7 @@ export function ImmersiveWorkspace() {
 												<ExperimentResults
 													experiment={experiment}
 													onAddResult={addExperimentResult}
+													onImportResults={importExperimentResults}
 													onRemoveResult={removeExperimentResult}
 												/>
 											</article>

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 
 const require = createRequire("/tmp/regap-playwright/smoke-test.cjs");
@@ -9,7 +9,8 @@ const browser = await chromium.launch({
 	args: ["--no-sandbox"],
 });
 
-const baseURL = "http://127.0.0.1:3000";
+// Next.js 16 blocks dev resources (HMR, hydration) for 127.0.0.1 unless allow-listed.
+const baseURL = "http://localhost:3000";
 const screenshotDir = "artifacts/observatory";
 
 async function clickNav(page, name) {
@@ -360,6 +361,26 @@ async function run() {
 	);
 	assert.equal(
 		await page.getByText("Prediction changed: cat → dog").count(),
+		1,
+	);
+
+	// Results exported by an experiment script append without replacing the workspace.
+	const resultsFile = "/tmp/regap-results-import.json";
+	const scripted = {
+		...exportData.experiments[0].results[0],
+		id: "result-scripted-1",
+		sampleId: "CIFAR-10 test #7",
+	};
+	await writeFile(
+		resultsFile,
+		JSON.stringify([scripted, exportData.experiments[0].results[0]]),
+	);
+	await page.getByLabel("Results file to import").setInputFiles(resultsFile);
+	await page
+		.getByText(/Imported 1 result from .* \(1 already recorded\)/)
+		.waitFor();
+	assert.equal(
+		await page.getByRole("button", { name: "CIFAR-10 test #7" }).count(),
 		1,
 	);
 	assert.deepEqual(errors, []);

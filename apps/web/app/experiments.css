@@ -38,6 +38,16 @@
 	font-size: 12px;
 }
 
+.result-panel-head > div:first-child {
+	margin-right: auto;
+}
+
+.result-import-status {
+	margin-top: 10px;
+	color: var(--rg-secondary);
+	font-size: 12px;
+}
+
 .result-add:disabled {
 	opacity: 0.5;
 	cursor: not-allowed;

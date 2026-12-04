@@ -1,0 +1,630 @@
+{
+  "research_question": "Can small FGSM perturbations change a CIFAR-10 ResNet-18's prediction while its Grad-CAM heatmap stays similar to the clean-image heatmap?",
+  "generated_at": "2026-12-03T20:57:39.000Z",
+  "setup": {
+    "dataset": "CIFAR-10 test split",
+    "subset": "1000 images, 100 per class, seed 0",
+    "subset_indices_sha1": "5dc9861d1f7273e316abd65e96d1cebfc43ac92c",
+    "model": "ResNet-18 (torchvision, CIFAR stem: 3x3 conv, no max-pool)",
+    "checkpoint_sha256": "fca1b009ed1641cdac11337099ec9ceb66962c7329c1359eace8ea2295237223",
+    "xai": "Grad-CAM on layer4 (4x4 map, bilinear to 32x32, max-normalised)",
+    "attack": "FGSM, untargeted, true-label cross-entropy, L-inf, clipped to [0,1]",
+    "control": "random +/-eps sign noise with the same L-inf budget",
+    "heatmap_compared": "Grad-CAM of each input's own predicted class (what a user sees); true-class Grad-CAM reported separately",
+    "stealthy_definition": "clean-correct, fooled by FGSM, and predicted-class CAM SSIM >= 0.8",
+    "seed": 0,
+    "device": "cpu",
+    "torch": "2.15.0+cu132",
+    "torchvision": "0.29.2+cu132",
+    "python": "3.13.18"
+  },
+  "clean": {
+    "accuracy_full_test_10k": 0.8994,
+    "accuracy_subset": 0.891,
+    "accuracy_subset_ci95": [
+      0.8702,
+      0.9088
+    ],
+    "mean_confidence": 0.9061
+  },
+  "calibration": {
+    "cam_ssim_unrelated_image_pairs": {
+      "mean": 0.6741,
+      "ci95": 0.0121,
+      "median": 0.7122,
+      "n": 1000
+    },
+    "cam_pearson_unrelated_image_pairs": {
+      "mean": 0.6299,
+      "ci95": 0.0173,
+      "median": 0.709,
+      "n": 1000
+    },
+    "unrelated_pairs_at_or_above_stealth_ssim": 0.295,
+    "cam_top20_iou_unrelated_image_pairs": {
+      "mean": 0.4542,
+      "ci95": 0.0126,
+      "median": 0.4591,
+      "n": 1000
+    },
+    "note": "Reference point: SSIM between Grad-CAMs of randomly paired, different test images."
+  },
+  "results": {
+    "1/255": {
+      "fgsm": {
+        "accuracy": 0.552,
+        "accuracy_ci95": [
+          0.521,
+          0.5826
+        ],
+        "flip_rate": 0.347,
+        "flip_rate_ci95": [
+          0.3181,
+          0.377
+        ],
+        "attack_success_rate": 0.3805,
+        "attack_success_ci95": [
+          0.3492,
+          0.4128
+        ],
+        "mean_confidence": 0.8327,
+        "mean_confidence_shift": -0.0734,
+        "psnr_db": {
+          "mean": 48.1612,
+          "ci95": 0.0077,
+          "median": 48.1308,
+          "n": 1000
+        },
+        "l2_norm": {
+          "mean": 0.2166,
+          "ci95": 0.0002,
+          "median": 0.2174,
+          "n": 1000
+        },
+        "cam_ssim_predicted_class": {
+          "mean": 0.8618,
+          "ci95": 0.0132,
+          "median": 0.9654,
+          "n": 1000
+        },
+        "cam_ssim_predicted_class_flipped": {
+          "mean": 0.6536,
+          "ci95": 0.0258,
+          "median": 0.7058,
+          "n": 347
+        },
+        "cam_ssim_predicted_class_unflipped": {
+          "mean": 0.9724,
+          "ci95": 0.0035,
+          "median": 0.987,
+          "n": 653
+        },
+        "cam_pearson_predicted_class": {
+          "mean": 0.8632,
+          "ci95": 0.0161,
+          "median": 0.9836,
+          "n": 1000
+        },
+        "cam_top20_iou_predicted_class": {
+          "mean": 0.7234,
+          "ci95": 0.0157,
+          "median": 0.8304,
+          "n": 1000
+        },
+        "cam_ssim_true_class": {
+          "mean": 0.8849,
+          "ci95": 0.0128,
+          "median": 0.9735,
+          "n": 1000
+        },
+        "fooled_count": 339,
+        "stealthy_fooled_count": 121,
+        "stealthy_share_of_fooled": 0.3569,
+        "stealthy_rate_of_clean_correct": 0.1358
+      },
+      "random_sign": {
+        "accuracy": 0.89,
+        "accuracy_ci95": [
+          0.8691,
+          0.9079
+        ],
+        "flip_rate": 0.005,
+        "flip_rate_ci95": [
+          0.0021,
+          0.0117
+        ],
+        "attack_success_rate": 0.0034,
+        "attack_success_ci95": [
+          0.0011,
+          0.0099
+        ],
+        "mean_confidence": 0.9056,
+        "mean_confidence_shift": -0.0005,
+        "psnr_db": {
+          "mean": 48.1607,
+          "ci95": 0.0075,
+          "median": 48.1308,
+          "n": 1000
+        },
+        "l2_norm": {
+          "mean": 0.2166,
+          "ci95": 0.0002,
+          "median": 0.2174,
+          "n": 1000
+        },
+        "cam_ssim_predicted_class": {
+          "mean": 0.9974,
+          "ci95": 0.0018,
+          "median": 0.9998,
+          "n": 1000
+        },
+        "cam_ssim_predicted_class_flipped": {
+          "mean": 0.5847,
+          "ci95": 0.0404,
+          "median": 0.5994,
+          "n": 5
+        },
+        "cam_ssim_predicted_class_unflipped": {
+          "mean": 0.9995,
+          "ci95": 0.0001,
+          "median": 0.9998,
+          "n": 995
+        },
+        "cam_pearson_predicted_class": {
+          "mean": 0.9979,
+          "ci95": 0.0017,
+          "median": 0.9999,
+          "n": 1000
+        },
+        "cam_top20_iou_predicted_class": {
+          "mean": 0.9764,
+          "ci95": 0.0031,
+          "median": 0.9807,
+          "n": 1000
+        },
+        "cam_ssim_true_class": {
+          "mean": 0.999,
+          "ci95": 0.0003,
+          "median": 0.9998,
+          "n": 1000
+        },
+        "fooled_count": 3,
+        "stealthy_fooled_count": 0,
+        "stealthy_share_of_fooled": 0.0,
+        "stealthy_rate_of_clean_correct": 0.0
+      }
+    },
+    "2/255": {
+      "fgsm": {
+        "accuracy": 0.289,
+        "accuracy_ci95": [
+          0.2618,
+          0.3179
+        ],
+        "flip_rate": 0.611,
+        "flip_rate_ci95": [
+          0.5804,
+          0.6407
+        ],
+        "attack_success_rate": 0.6756,
+        "attack_success_ci95": [
+          0.6442,
+          0.7056
+        ],
+        "mean_confidence": 0.8256,
+        "mean_confidence_shift": -0.0805,
+        "psnr_db": {
+          "mean": 42.1532,
+          "ci95": 0.0097,
+          "median": 42.1102,
+          "n": 1000
+        },
+        "l2_norm": {
+          "mean": 0.4326,
+          "ci95": 0.0005,
+          "median": 0.4347,
+          "n": 1000
+        },
+        "cam_ssim_predicted_class": {
+          "mean": 0.7786,
+          "ci95": 0.0142,
+          "median": 0.8572,
+          "n": 1000
+        },
+        "cam_ssim_predicted_class_flipped": {
+          "mean": 0.676,
+          "ci95": 0.0185,
+          "median": 0.7471,
+          "n": 611
+        },
+        "cam_ssim_predicted_class_unflipped": {
+          "mean": 0.9397,
+          "ci95": 0.0079,
+          "median": 0.9677,
+          "n": 389
+        },
+        "cam_pearson_predicted_class": {
+          "mean": 0.7784,
+          "ci95": 0.018,
+          "median": 0.8999,
+          "n": 1000
+        },
+        "cam_top20_iou_predicted_class": {
+          "mean": 0.5909,
+          "ci95": 0.0158,
+          "median": 0.6142,
+          "n": 1000
+        },
+        "cam_ssim_true_class": {
+          "mean": 0.7055,
+          "ci95": 0.0205,
+          "median": 0.8592,
+          "n": 1000
+        },
+        "fooled_count": 602,
+        "stealthy_fooled_count": 223,
+        "stealthy_share_of_fooled": 0.3704,
+        "stealthy_rate_of_clean_correct": 0.2503
+      },
+      "random_sign": {
+        "accuracy": 0.888,
+        "accuracy_ci95": [
+          0.8669,
+          0.9061
+        ],
+        "flip_rate": 0.017,
+        "flip_rate_ci95": [
+          0.0106,
+          0.0271
+        ],
+        "attack_success_rate": 0.009,
+        "attack_success_ci95": [
+          0.0046,
+          0.0176
+        ],
+        "mean_confidence": 0.9039,
+        "mean_confidence_shift": -0.0022,
+        "psnr_db": {
+          "mean": 42.1526,
+          "ci95": 0.0095,
+          "median": 42.1113,
+          "n": 1000
+        },
+        "l2_norm": {
+          "mean": 0.4327,
+          "ci95": 0.0004,
+          "median": 0.4347,
+          "n": 1000
+        },
+        "cam_ssim_predicted_class": {
+          "mean": 0.9914,
+          "ci95": 0.0035,
+          "median": 0.9991,
+          "n": 1000
+        },
+        "cam_ssim_predicted_class_flipped": {
+          "mean": 0.6141,
+          "ci95": 0.1035,
+          "median": 0.5845,
+          "n": 17
+        },
+        "cam_ssim_predicted_class_unflipped": {
+          "mean": 0.9979,
+          "ci95": 0.0002,
+          "median": 0.9991,
+          "n": 983
+        },
+        "cam_pearson_predicted_class": {
+          "mean": 0.9922,
+          "ci95": 0.0039,
+          "median": 0.9994,
+          "n": 1000
+        },
+        "cam_top20_iou_predicted_class": {
+          "mean": 0.9494,
+          "ci95": 0.0052,
+          "median": 0.9617,
+          "n": 1000
+        },
+        "cam_ssim_true_class": {
+          "mean": 0.9963,
+          "ci95": 0.0008,
+          "median": 0.9991,
+          "n": 1000
+        },
+        "fooled_count": 8,
+        "stealthy_fooled_count": 2,
+        "stealthy_share_of_fooled": 0.25,
+        "stealthy_rate_of_clean_correct": 0.0022
+      }
+    },
+    "4/255": {
+      "fgsm": {
+        "accuracy": 0.103,
+        "accuracy_ci95": [
+          0.0857,
+          0.1234
+        ],
+        "flip_rate": 0.802,
+        "flip_rate_ci95": [
+          0.7762,
+          0.8255
+        ],
+        "attack_success_rate": 0.8844,
+        "attack_success_ci95": [
+          0.8617,
+          0.9038
+        ],
+        "mean_confidence": 0.8312,
+        "mean_confidence_shift": -0.0749,
+        "psnr_db": {
+          "mean": 36.149,
+          "ci95": 0.0119,
+          "median": 36.0916,
+          "n": 1000
+        },
+        "l2_norm": {
+          "mean": 0.8637,
+          "ci95": 0.0011,
+          "median": 0.8692,
+          "n": 1000
+        },
+        "cam_ssim_predicted_class": {
+          "mean": 0.7125,
+          "ci95": 0.0146,
+          "median": 0.7799,
+          "n": 1000
+        },
+        "cam_ssim_predicted_class_flipped": {
+          "mean": 0.6683,
+          "ci95": 0.0163,
+          "median": 0.7369,
+          "n": 802
+        },
+        "cam_ssim_predicted_class_unflipped": {
+          "mean": 0.8915,
+          "ci95": 0.0175,
+          "median": 0.9274,
+          "n": 198
+        },
+        "cam_pearson_predicted_class": {
+          "mean": 0.7022,
+          "ci95": 0.0191,
+          "median": 0.8168,
+          "n": 1000
+        },
+        "cam_top20_iou_predicted_class": {
+          "mean": 0.5013,
+          "ci95": 0.0146,
+          "median": 0.5242,
+          "n": 1000
+        },
+        "cam_ssim_true_class": {
+          "mean": 0.4384,
+          "ci95": 0.0242,
+          "median": 0.4612,
+          "n": 1000
+        },
+        "fooled_count": 788,
+        "stealthy_fooled_count": 280,
+        "stealthy_share_of_fooled": 0.3553,
+        "stealthy_rate_of_clean_correct": 0.3143
+      },
+      "random_sign": {
+        "accuracy": 0.88,
+        "accuracy_ci95": [
+          0.8584,
+          0.8987
+        ],
+        "flip_rate": 0.042,
+        "flip_rate_ci95": [
+          0.0312,
+          0.0563
+        ],
+        "attack_success_rate": 0.0258,
+        "attack_success_ci95": [
+          0.0173,
+          0.0384
+        ],
+        "mean_confidence": 0.899,
+        "mean_confidence_shift": -0.0071,
+        "psnr_db": {
+          "mean": 36.1484,
+          "ci95": 0.0116,
+          "median": 36.092,
+          "n": 1000
+        },
+        "l2_norm": {
+          "mean": 0.8637,
+          "ci95": 0.0011,
+          "median": 0.8692,
+          "n": 1000
+        },
+        "cam_ssim_predicted_class": {
+          "mean": 0.9725,
+          "ci95": 0.0065,
+          "median": 0.9955,
+          "n": 1000
+        },
+        "cam_ssim_predicted_class_flipped": {
+          "mean": 0.5634,
+          "ci95": 0.0863,
+          "median": 0.6166,
+          "n": 42
+        },
+        "cam_ssim_predicted_class_unflipped": {
+          "mean": 0.9904,
+          "ci95": 0.001,
+          "median": 0.9958,
+          "n": 958
+        },
+        "cam_pearson_predicted_class": {
+          "mean": 0.9751,
+          "ci95": 0.0073,
+          "median": 0.9971,
+          "n": 1000
+        },
+        "cam_top20_iou_predicted_class": {
+          "mean": 0.8925,
+          "ci95": 0.0084,
+          "median": 0.9294,
+          "n": 1000
+        },
+        "cam_ssim_true_class": {
+          "mean": 0.9836,
+          "ci95": 0.0028,
+          "median": 0.9954,
+          "n": 1000
+        },
+        "fooled_count": 23,
+        "stealthy_fooled_count": 5,
+        "stealthy_share_of_fooled": 0.2174,
+        "stealthy_rate_of_clean_correct": 0.0056
+      }
+    },
+    "8/255": {
+      "fgsm": {
+        "accuracy": 0.043,
+        "accuracy_ci95": [
+          0.0321,
+          0.0574
+        ],
+        "flip_rate": 0.866,
+        "flip_rate_ci95": [
+          0.8435,
+          0.8857
+        ],
+        "attack_success_rate": 0.9517,
+        "attack_success_ci95": [
+          0.9356,
+          0.964
+        ],
+        "mean_confidence": 0.8171,
+        "mean_confidence_shift": -0.089,
+        "psnr_db": {
+          "mean": 30.1512,
+          "ci95": 0.0139,
+          "median": 30.077,
+          "n": 1000
+        },
+        "l2_norm": {
+          "mean": 1.723,
+          "ci95": 0.0026,
+          "median": 1.7373,
+          "n": 1000
+        },
+        "cam_ssim_predicted_class": {
+          "mean": 0.6803,
+          "ci95": 0.0141,
+          "median": 0.7368,
+          "n": 1000
+        },
+        "cam_ssim_predicted_class_flipped": {
+          "mean": 0.6537,
+          "ci95": 0.0153,
+          "median": 0.7126,
+          "n": 866
+        },
+        "cam_ssim_predicted_class_unflipped": {
+          "mean": 0.8517,
+          "ci95": 0.0195,
+          "median": 0.8821,
+          "n": 134
+        },
+        "cam_pearson_predicted_class": {
+          "mean": 0.6662,
+          "ci95": 0.0192,
+          "median": 0.7746,
+          "n": 1000
+        },
+        "cam_top20_iou_predicted_class": {
+          "mean": 0.4647,
+          "ci95": 0.0139,
+          "median": 0.4748,
+          "n": 1000
+        },
+        "cam_ssim_true_class": {
+          "mean": 0.2331,
+          "ci95": 0.0217,
+          "median": 0.0849,
+          "n": 1000
+        },
+        "fooled_count": 848,
+        "stealthy_fooled_count": 265,
+        "stealthy_share_of_fooled": 0.3125,
+        "stealthy_rate_of_clean_correct": 0.2974
+      },
+      "random_sign": {
+        "accuracy": 0.828,
+        "accuracy_ci95": [
+          0.8034,
+          0.8501
+        ],
+        "flip_rate": 0.111,
+        "flip_rate_ci95": [
+          0.093,
+          0.132
+        ],
+        "attack_success_rate": 0.0875,
+        "attack_success_ci95": [
+          0.0707,
+          0.1079
+        ],
+        "mean_confidence": 0.874,
+        "mean_confidence_shift": -0.0321,
+        "psnr_db": {
+          "mean": 30.1506,
+          "ci95": 0.0136,
+          "median": 30.0775,
+          "n": 1000
+        },
+        "l2_norm": {
+          "mean": 1.7231,
+          "ci95": 0.0025,
+          "median": 1.7371,
+          "n": 1000
+        },
+        "cam_ssim_predicted_class": {
+          "mean": 0.9264,
+          "ci95": 0.0088,
+          "median": 0.9768,
+          "n": 1000
+        },
+        "cam_ssim_predicted_class_flipped": {
+          "mean": 0.6168,
+          "ci95": 0.0439,
+          "median": 0.6476,
+          "n": 111
+        },
+        "cam_ssim_predicted_class_unflipped": {
+          "mean": 0.9651,
+          "ci95": 0.0032,
+          "median": 0.9803,
+          "n": 889
+        },
+        "cam_pearson_predicted_class": {
+          "mean": 0.9339,
+          "ci95": 0.0102,
+          "median": 0.9844,
+          "n": 1000
+        },
+        "cam_top20_iou_predicted_class": {
+          "mean": 0.7879,
+          "ci95": 0.0114,
+          "median": 0.8468,
+          "n": 1000
+        },
+        "cam_ssim_true_class": {
+          "mean": 0.9442,
+          "ci95": 0.0061,
+          "median": 0.9771,
+          "n": 1000
+        },
+        "fooled_count": 78,
+        "stealthy_fooled_count": 20,
+        "stealthy_share_of_fooled": 0.2564,
+        "stealthy_rate_of_clean_correct": 0.0224
+      }
+    }
+  }
+}

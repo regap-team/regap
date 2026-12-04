@@ -11,6 +11,7 @@ import {
 	isPaperList,
 	isSavedIdList,
 	paperSourceUrl,
+	parseResultsFile,
 	parseWorkspaceExport,
 	predictionFlipped,
 	selectVisibleSamples,
@@ -390,4 +391,34 @@ test("research notebook lists recorded results without embedding images", () => 
 	assert.match(report, /\| CIFAR-10 test #1042 \| cat \| FGSM/);
 	assert.match(report, /≈ 8\/255/);
 	assert.doesNotMatch(report, /data:image/);
+});
+
+test("results files append to an experiment and skip already recorded IDs", () => {
+	const second = { ...result, id: "result-2", sampleId: "CIFAR-10 test #7" };
+	assert.deepEqual(parseResultsFile([result, second]), {
+		results: [result, second],
+		skipped: 0,
+	});
+	assert.deepEqual(parseResultsFile({ results: [result, second] }, [result]), {
+		results: [second],
+		skipped: 1,
+	});
+	for (const bad of [
+		[],
+		{},
+		"results",
+		[{ ...result, epsilon: 8 }],
+		[result, { ...result }],
+	])
+		assert.throws(() => parseResultsFile(bad), JSON.stringify(bad));
+	const many = Array.from({ length: 50 }, (_, i) => ({
+		...result,
+		id: `result-many-${i}`,
+	}));
+	assert.equal(parseResultsFile(many).results.length, 50);
+	assert.throws(
+		() => parseResultsFile(many, [{ ...result, id: "result-old" }]),
+		/49 more fit/,
+	);
+	assert.throws(() => parseResultsFile([...many, second]), /up to 50/);
 });
