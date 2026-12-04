@@ -31,7 +31,7 @@ You receive a JSON list of saved passages. Each has an id, the paper it comes fr
 Propose up to ${MAX_SUGGESTIONS} candidate research gaps that these passages support. For each one:
 - title: a short name for the gap, at most 12 words.
 - question: the research question, written as an open hypothesis to test, not as a finding.
-- rationale: one or two sentences on why the cited passages point to this gap, naming what each contributes.
+- rationale: one or two sentences on why the cited passages point to this gap, naming what each contributes. Refer to passages by what they say or by paper, never by their id.
 - nextStep: the most useful next check, such as which related work to search for to see whether the gap is already filled.
 - evidenceIds: the ids of the passages that support it, copied exactly from the input.
 

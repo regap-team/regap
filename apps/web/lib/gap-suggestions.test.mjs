@@ -120,3 +120,34 @@ test("open-problem phrases and keywords", () => {
 		),
 	);
 });
+
+test("raw passage ids in the rationale become quote excerpts", () => {
+	const quotes = [
+		{
+			id: "evidence-a",
+			paperId: "p1",
+			paperTitle: "P",
+			kind: "limitation",
+			quote: "Only multi-step attacks were evaluated in this study.",
+			note: "",
+			location: "p. 1",
+			verified: true,
+		},
+	];
+	const [suggestion] = groundSuggestions(
+		[
+			{
+				title: "T",
+				question: "Q",
+				rationale: "Passage evidence-a shows a gap; evidence-based work is unknown.",
+				nextStep: "N",
+				evidenceIds: ["evidence-a"],
+			},
+		],
+		quotes,
+	);
+	assert.equal(
+		suggestion.rationale,
+		"Passage “Only multi-step attacks were evaluated in…” shows a gap; evidence-based work is unknown.",
+	);
+});
