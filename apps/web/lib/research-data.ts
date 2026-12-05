@@ -1,3 +1,4 @@
+import { isEvidenceCheckList } from "./evidence-check.ts";
 import type { Evidence, Gap, GapReview, Paper } from "./research-models";
 import {
 	type ExperimentVersion,
@@ -247,7 +248,8 @@ export function isGap(value: unknown): value is Gap {
 				hasUniqueIds(value.reviews))) &&
 		(value.updatedAt === undefined || isTimestamp(value.updatedAt)) &&
 		isVersionList(value.history, isGapVersion) &&
-		isCommentList(value.comments)
+		isCommentList(value.comments) &&
+		isEvidenceCheckList(value.evidenceChecks)
 	);
 }
 
