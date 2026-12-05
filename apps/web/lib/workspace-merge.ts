@@ -1,3 +1,4 @@
+import { mergeEvidenceChecks } from "./evidence-check.ts";
 import type { WorkspaceExport } from "./research-data.ts";
 import type { Gap, Paper } from "./research-models";
 import {
@@ -74,8 +75,13 @@ function mergeGap(current: Gap, incoming: Gap) {
 		(item) => item.createdAt,
 		MAX_COMMENTS,
 	);
+	const evidenceChecks = mergeEvidenceChecks(
+		current.evidenceChecks,
+		incoming.evidenceChecks,
+	);
 	const gap: Gap = {
 		...base,
+		...(evidenceChecks ? { evidenceChecks } : {}),
 		...(history ? { history } : {}),
 		...(comments ? { comments } : {}),
 		sourceIds,
@@ -94,7 +100,9 @@ function mergeGap(current: Gap, incoming: Gap) {
 		evidenceIds.length !== (current.evidenceIds ?? []).length ||
 		reviews.added > 0 ||
 		(history?.length ?? 0) !== (current.history?.length ?? 0) ||
-		(comments?.length ?? 0) !== (current.comments?.length ?? 0);
+		(comments?.length ?? 0) !== (current.comments?.length ?? 0) ||
+		JSON.stringify(evidenceChecks ?? []) !==
+			JSON.stringify(current.evidenceChecks ?? []);
 	return { gap, changed };
 }
 

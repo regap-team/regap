@@ -71,14 +71,13 @@ export function geminiHttpError(status: number, body: unknown): GeminiError {
 }
 
 /**
- * Read the suggestions list out of a generateContent response body.
- * Returns the raw items; the caller must still ground them against the
- * saved quotes.
+ * Read the JSON object out of a generateContent response body.
+ * `subject` names what was asked for, for the "declined" message.
  */
-export function parseGeminiResponse(body: unknown): {
-	suggestions: unknown[];
-	model: string | null;
-} {
+export function parseGeminiJson(
+	body: unknown,
+	subject = "suggest gaps for these passages",
+): { parsed: unknown; model: string | null } {
 	const data = (body ?? {}) as {
 		candidates?: {
 			content?: { parts?: { text?: unknown; thought?: unknown }[] };
@@ -87,17 +86,12 @@ export function parseGeminiResponse(body: unknown): {
 		promptFeedback?: { blockReason?: unknown };
 		modelVersion?: unknown;
 	};
+	const declined = `The AI model declined to ${subject}.`;
 	if (data.promptFeedback?.blockReason)
-		throw new GeminiError(
-			"The AI model declined to suggest gaps for these passages.",
-			"blocked",
-		);
+		throw new GeminiError(declined, "blocked");
 	const candidate = data.candidates?.[0];
 	if (candidate?.finishReason === "SAFETY")
-		throw new GeminiError(
-			"The AI model declined to suggest gaps for these passages.",
-			"blocked",
-		);
+		throw new GeminiError(declined, "blocked");
 	const text = (candidate?.content?.parts ?? [])
 		.filter((part) => !part.thought && typeof part.text === "string")
 		.map((part) => part.text as string)
@@ -106,40 +100,56 @@ export function parseGeminiResponse(body: unknown): {
 		// Tolerate a fenced reply even though JSON output is requested.
 		.replace(/^```(?:json)?\s*/i, "")
 		.replace(/\s*```$/, "");
-	let parsed: unknown;
 	try {
-		parsed = JSON.parse(text);
+		return {
+			parsed: JSON.parse(text),
+			model: typeof data.modelVersion === "string" ? data.modelVersion : null,
+		};
 	} catch {
 		throw new GeminiError(
 			"The AI response could not be read. Please try again.",
 			"unreadable",
 		);
 	}
+}
+
+/**
+ * Read the suggestions list out of a generateContent response body.
+ * Returns the raw items; the caller must still ground them against the
+ * saved quotes.
+ */
+export function parseGeminiResponse(body: unknown): {
+	suggestions: unknown[];
+	model: string | null;
+} {
+	const { parsed, model } = parseGeminiJson(body);
 	const suggestions = (parsed as { suggestions?: unknown })?.suggestions;
 	if (!Array.isArray(suggestions))
 		throw new GeminiError(
 			"The AI response could not be read. Please try again.",
 			"unreadable",
 		);
-	return {
-		suggestions,
-		model: typeof data.modelVersion === "string" ? data.modelVersion : null,
-	};
+	return { suggestions, model };
 }
 
-export async function suggestWithGemini({
+/** Call generateContent with a JSON response schema; returns the raw body. */
+export async function callGemini({
 	apiKey,
 	model,
 	system,
 	prompt,
+	schema,
+	maxOutputTokens = 16000,
 	signal,
 }: {
 	apiKey: string;
 	model: string;
 	system: string;
 	prompt: string;
+	schema: unknown;
+	maxOutputTokens?: number;
 	signal?: AbortSignal;
-}) {
+}): Promise<unknown> {
 	let response: Response;
 	try {
 		response = await fetch(
@@ -155,8 +165,8 @@ export async function suggestWithGemini({
 					contents: [{ role: "user", parts: [{ text: prompt }] }],
 					generationConfig: {
 						responseMimeType: "application/json",
-						responseSchema: GEMINI_SUGGESTION_SCHEMA,
-						maxOutputTokens: 16000,
+						responseSchema: schema,
+						maxOutputTokens,
 					},
 				}),
 				signal,
@@ -170,6 +180,30 @@ export async function suggestWithGemini({
 	}
 	const body = await response.json().catch(() => null);
 	if (!response.ok) throw geminiHttpError(response.status, body);
+	return body;
+}
+
+export async function suggestWithGemini({
+	apiKey,
+	model,
+	system,
+	prompt,
+	signal,
+}: {
+	apiKey: string;
+	model: string;
+	system: string;
+	prompt: string;
+	signal?: AbortSignal;
+}) {
+	const body = await callGemini({
+		apiKey,
+		model,
+		system,
+		prompt,
+		schema: GEMINI_SUGGESTION_SCHEMA,
+		signal,
+	});
 	const result = parseGeminiResponse(body);
 	return { suggestions: result.suggestions, model: result.model ?? model };
 }

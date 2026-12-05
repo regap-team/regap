@@ -23,6 +23,7 @@ import {
 	FolderSearch,
 	GitCommitHorizontal,
 	Layers3,
+	LayoutList,
 	Menu,
 	Moon,
 	MoreHorizontal,
@@ -33,6 +34,7 @@ import {
 	Plus,
 	Printer,
 	Search,
+	Share2,
 	Sparkles,
 	Sun,
 	Target,
@@ -44,7 +46,7 @@ import {
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { AddGapDialog } from "@/components/add-gap-dialog";
 import { AtlasOverview } from "@/components/atlas-overview";
-import { EvidenceCard } from "@/components/citation-badge";
+import { EvidenceCheckPanel } from "@/components/evidence-check";
 import { EvidencePanel } from "@/components/evidence-panel";
 import { ExperimentResults } from "@/components/experiment-results";
 import {
@@ -71,6 +73,7 @@ import {
 	type TeamLink,
 	TeamSyncDialog,
 } from "@/components/team-sync-dialog";
+import { TraceGraph } from "@/components/trace-graph";
 import {
 	TraceabilityPipeline,
 	TraceStrip,
@@ -80,6 +83,11 @@ import { useModalFocus } from "@/hooks/use-modal-focus";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { papersToBibtex } from "@/lib/citations";
 import { demoGaps, demoPapers, type Gap, type Paper } from "@/lib/demo-data";
+import {
+	type EvidenceCheck,
+	isEvidenceCheck,
+	mergeEvidenceChecks,
+} from "@/lib/evidence-check";
 import {
 	currentGapReview,
 	doiUrl,
@@ -349,6 +357,7 @@ export function ImmersiveWorkspace() {
 	const [traceFilter, setTraceFilter] = useState<
 		"all" | "complete" | "incomplete"
 	>("all");
+	const [traceLayout, setTraceLayout] = useState<"graph" | "cards">("graph");
 	const [importError, setImportError] = useState<string | null>(null);
 	const [pendingImport, setPendingImport] = useState<{
 		fileName: string;
@@ -811,6 +820,23 @@ export function ImmersiveWorkspace() {
 		);
 		if (review.decision !== "retain")
 			setSavedGapIds((previous) => previous.filter((id) => id !== gapId));
+	}
+
+	function saveEvidenceChecks(gapId: string, checks: EvidenceCheck[]) {
+		if (!dataReady) return;
+		const valid = checks.filter(isEvidenceCheck);
+		if (!valid.length) return;
+		// Advisory annotations: no new version and no change to updatedAt.
+		setCustomGaps((previous) =>
+			previous.map((gap) =>
+				gap.id === gapId
+					? {
+							...gap,
+							evidenceChecks: mergeEvidenceChecks(gap.evidenceChecks, valid),
+						}
+					: gap,
+			),
+		);
 	}
 
 	function postGapComment(gapId: string, comment: GapComment) {
@@ -2045,6 +2071,25 @@ export function ImmersiveWorkspace() {
 													</button>
 												))}
 											</fieldset>
+											<fieldset
+												className="gap-filter-controls trace-layout-toggle"
+												aria-label="Trace layout"
+											>
+												<button
+													type="button"
+													aria-pressed={traceLayout === "graph"}
+													onClick={() => setTraceLayout("graph")}
+												>
+													<Share2 size={14} aria-hidden="true" /> Graph
+												</button>
+												<button
+													type="button"
+													aria-pressed={traceLayout === "cards"}
+													onClick={() => setTraceLayout("cards")}
+												>
+													<LayoutList size={14} aria-hidden="true" /> Cards
+												</button>
+											</fieldset>
 											<button
 												type="button"
 												className="ghost-button toolbar-action"
@@ -2056,12 +2101,21 @@ export function ImmersiveWorkspace() {
 											</button>
 										</div>
 									)}
-									<TraceabilityPipeline
-										chains={filteredTraceChains}
-										onSelectPaper={inspectPaper}
-										onSelectGap={inspectGap}
-										onSelectExperiment={showExperiment}
-									/>
+									{traceLayout === "graph" ? (
+										<TraceGraph
+											chains={filteredTraceChains}
+											onSelectPaper={inspectPaper}
+											onSelectGap={inspectGap}
+											onSelectExperiment={showExperiment}
+										/>
+									) : (
+										<TraceabilityPipeline
+											chains={filteredTraceChains}
+											onSelectPaper={inspectPaper}
+											onSelectGap={inspectGap}
+											onSelectExperiment={showExperiment}
+										/>
+									)}
 								</>
 							))}
 
@@ -2467,22 +2521,16 @@ export function ImmersiveWorkspace() {
 										) : null;
 									})}
 								</div>
-								{allPapers
-									.filter((paper) => selectedGap.sourceIds.includes(paper.id))
-									.flatMap((paper) =>
-										(paper.evidence ?? [])
-											.filter((evidence) =>
-												selectedGap.evidenceIds?.includes(evidence.id),
-											)
-											.map((evidence) => (
-												<EvidenceCard
-													key={evidence.id}
-													paper={paper}
-													evidence={evidence}
-													showTitle
-												/>
-											)),
-									)}
+								<EvidenceCheckPanel
+									key={`check-${selectedGap.id}`}
+									gap={selectedGap}
+									papers={allPapers}
+									onSave={
+										selectedGap.id.startsWith("gap-custom-")
+											? (checks) => saveEvidenceChecks(selectedGap.id, checks)
+											: undefined
+									}
+								/>
 								{selectedGap.id.startsWith("gap-custom-") && (
 									<button
 										type="button"
