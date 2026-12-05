@@ -1,3 +1,4 @@
+import type { EvidenceCheck } from "./evidence-check.ts";
 export type Evidence = {
 	id: string;
 	kind: "claim" | "limitation" | "method" | "result";
@@ -49,6 +50,8 @@ export type Gap = {
 	history?: GapVersion[];
 	/** Team discussion and approvals, oldest first. */
 	comments?: GapComment[];
+	/** Advisory AI/keyword verdicts on whether each linked passage supports this gap. */
+	evidenceChecks?: EvidenceCheck[];
 };
 
 /** The editable content of a gap at one point in time. */

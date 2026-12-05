@@ -1,5 +1,14 @@
-import { BadgeCheck, CircleDashed, FileText, Quote } from "lucide-react";
+import {
+	BadgeCheck,
+	CircleCheck,
+	CircleDashed,
+	CircleMinus,
+	CircleX,
+	FileText,
+	Quote,
+} from "lucide-react";
 import type { ReactNode } from "react";
+import { type CheckState, verdictLabels } from "@/lib/evidence-check";
 import type { Evidence, Paper } from "@/lib/research-models";
 import { citationAuthor, evidenceKindLabels } from "@/lib/traceability";
 
@@ -46,17 +55,58 @@ export function CitationBadges({
 	);
 }
 
+const verdictIcons = {
+	supports: CircleCheck,
+	weak: CircleMinus,
+	contradicts: CircleX,
+} as const;
+
+/** Small pill showing the AI verdict for one passage. */
+export function VerdictBadge({
+	state,
+	compact = false,
+}: {
+	state: CheckState;
+	compact?: boolean;
+}) {
+	if (state.status === "unchecked") return null;
+	const { verdict, source } = state.check;
+	const Icon = verdictIcons[verdict];
+	const stale = state.status === "stale";
+	return (
+		<span
+			className={`verdict-badge verdict-badge--${verdict} ${stale ? "verdict-badge--stale" : ""}`}
+			title={
+				stale
+					? "The gap or quote changed since this check. Run the check again."
+					: state.check.reason
+			}
+		>
+			<Icon size={13} aria-hidden="true" />
+			{verdictLabels[verdict]}
+			{!compact && (
+				<small>
+					{stale ? "· outdated" : source === "ai" ? "· AI" : "· keywords"}
+				</small>
+			)}
+		</span>
+	);
+}
+
 /** An evidence passage styled as a quotation card with citation badges. */
 export function EvidenceCard({
 	paper,
 	evidence,
 	showTitle = false,
 	actions,
+	check,
 }: {
 	paper: Paper;
 	evidence: Evidence;
 	showTitle?: boolean;
 	actions?: ReactNode;
+	/** AI evidence-check verdict for the gap being viewed. */
+	check?: CheckState;
 }) {
 	return (
 		<article
@@ -73,6 +123,14 @@ export function EvidenceCard({
 			</header>
 			<blockquote className="evidence-quote">{evidence.quote}</blockquote>
 			<CitationBadges paper={paper} evidence={evidence} />
+			{check && check.status !== "unchecked" && (
+				<div
+					className={`evidence-verdict evidence-verdict--${check.check.verdict}`}
+				>
+					<VerdictBadge state={check} />
+					<p>{check.check.reason}</p>
+				</div>
+			)}
 			{evidence.note && (
 				<p className="evidence-note">
 					<span>Interpretation</span>

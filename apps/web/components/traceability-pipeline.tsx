@@ -10,7 +10,8 @@ import {
 	TriangleAlert,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { CitationBadges } from "@/components/citation-badge";
+import { CitationBadges, VerdictBadge } from "@/components/citation-badge";
+import { checkState } from "@/lib/evidence-check";
 import { gapReviewLabel } from "@/lib/research-data";
 import {
 	citationLabel,
@@ -264,6 +265,7 @@ export function TraceabilityPipeline({
 													</span>
 												</button>
 												<CitationBadges paper={paper} evidence={evidence} />
+												<VerdictBadge state={checkState(chain.gap, evidence)} />
 											</li>
 										))}
 									</ul>
