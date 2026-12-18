@@ -3,8 +3,9 @@
 // FGSM experiments with their logged Grad-CAM results.
 //
 // Every quote below is copied verbatim from the published PDF (IEEE TDSC 21(4),
-// pp. 3963–3964); only line-break hyphenation has been joined. Do not edit a
-// quote without re-checking it against the PDF.
+// pp. 3963–3964 and 3968); only line-break hyphenation has been joined. Do not
+// edit a quote without re-checking it against the PDF. The method passages
+// also feed the Coverage matrix (attacks, interpreters, models, datasets).
 //
 // Usage: node --experimental-strip-types experiments/fgsm-gradcam/build-demo-workspace.mjs
 // Input:  results/regap/regap-workspace-fgsm-gradcam.json (from fgsm_gradcam.py)
@@ -60,6 +61,22 @@ const passages = [
 			"We implement our attacks on three frameworks (i.e., PGD, C&W, and StAdv) and evaluate the performance using ImageNet, CIFAR-100, and CIFAR-10 datasets.",
 		location: "p. 3964, Sec. I Our Contribution",
 		note: "Places our scope (CIFAR-10) inside the paper's evaluation; FGSM, the single-step attack we use, is not one of the three frameworks.",
+	},
+	{
+		id: "evidence-hardening-contrib-interpreters",
+		kind: "method",
+		quote:
+			"We evaluate attacks against various DNNs and interpreters (e.g., Grad, CAM, RTS, and MASK).",
+		location: "p. 3964, Sec. I Our Contribution",
+		note: "The four interpreters the paper attacks. Grad-CAM, the explainer in our case study, is not one of them.",
+	},
+	{
+		id: "evidence-hardening-setup-models",
+		kind: "method",
+		quote:
+			"The study employs four state-of-the-art pre-trained DNN models, ResNet-50 [2], DenseNet-169 [36], VGG-16 [37], and Inception-V3 [38] which demonstrate 22.85%, 22.08%, 24.40%, and 21.20% top-1 error rates on the ImageNet dataset, respectively.",
+		location: "p. 3968, Sec. V-A Experimental Settings",
+		note: "The paper's target models are ImageNet-scale; our case study uses a CIFAR-10 ResNet-18.",
 	},
 ];
 

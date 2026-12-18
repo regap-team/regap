@@ -22,6 +22,7 @@ import {
 	FlaskConical,
 	FolderSearch,
 	GitCommitHorizontal,
+	Grid3x3,
 	Layers3,
 	LayoutList,
 	Menu,
@@ -46,6 +47,7 @@ import {
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { AddGapDialog } from "@/components/add-gap-dialog";
 import { AtlasOverview } from "@/components/atlas-overview";
+import { CoverageMatrixView } from "@/components/coverage-matrix";
 import { EvidenceCheckPanel } from "@/components/evidence-check";
 import { EvidencePanel } from "@/components/evidence-panel";
 import { ExperimentResults } from "@/components/experiment-results";
@@ -82,6 +84,7 @@ import { VersionHistory } from "@/components/version-history";
 import { useModalFocus } from "@/hooks/use-modal-focus";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { papersToBibtex } from "@/lib/citations";
+import type { GapDraft } from "@/lib/coverage";
 import { demoGaps, demoPapers, type Gap, type Paper } from "@/lib/demo-data";
 import {
 	type EvidenceCheck,
@@ -146,11 +149,18 @@ function isDisplayName(value: unknown): value is string {
 	return typeof value === "string" && value.length <= 80;
 }
 
-type View = "overview" | "library" | "gaps" | "experiments" | "trace";
+type View =
+	| "overview"
+	| "library"
+	| "coverage"
+	| "gaps"
+	| "experiments"
+	| "trace";
 type Inspection = { kind: "paper" | "gap"; id: string };
 const navigation = [
 	{ id: "overview", label: "Overview", icon: Layers3 },
 	{ id: "library", label: "Paper library", icon: BookOpen },
+	{ id: "coverage", label: "Coverage matrix", icon: Grid3x3 },
 	{ id: "gaps", label: "Gap explorer", icon: FolderSearch },
 	{ id: "experiments", label: "Experiments", icon: FlaskConical },
 	{ id: "trace", label: "Traceability", icon: GitCommitHorizontal },
@@ -172,20 +182,26 @@ const viewCopy: Record<
 		description:
 			"Keep sources organized, revisit limitations, and connect what you have read.",
 	},
+	coverage: {
+		eyebrow: "COVERAGE / 02",
+		title: "See what the literature has already tested.",
+		description:
+			"Every Method and Result passage you save is tagged with the attacks, explainers, models and datasets it names. Empty cells are combinations no paper in your library covers yet.",
+	},
 	gaps: {
-		eyebrow: "DISCOVERY / 02",
+		eyebrow: "DISCOVERY / 03",
 		title: "Explore what remains unanswered.",
 		description:
 			"Shortlist research questions, inspect their supporting papers, and challenge them before claiming novelty.",
 	},
 	experiments: {
-		eyebrow: "VALIDATION / 03",
+		eyebrow: "VALIDATION / 04",
 		title: "Turn questions into experiments.",
 		description:
 			"Document a falsifiable hypothesis, a baseline, and a measurable outcome for every proposed test.",
 	},
 	trace: {
-		eyebrow: "PROVENANCE / 04",
+		eyebrow: "PROVENANCE / 05",
 		title: "Trace every claim to its source.",
 		description:
 			"Follow each candidate gap from the papers and quoted passages behind it to the experiments that test it.",
@@ -1289,6 +1305,24 @@ export function ImmersiveWorkspace() {
 		window.setTimeout(() => URL.revokeObjectURL(url), 0);
 	}
 
+	function downloadCoverage(
+		text: string,
+		type: string,
+		filename: string,
+		message: string,
+	) {
+		if (!dataReady) return;
+		downloadText(text, type, filename);
+		setNotice(message);
+	}
+
+	function draftCoverageGap(draft: GapDraft) {
+		if (!dataReady) return;
+		setGapToEdit(null);
+		setGapDraft(draft);
+		setShowAddGap(true);
+	}
+
 	function exportBibtex() {
 		if (!dataReady) return;
 		const list = filteredPapers.filter(isUserPaper);
@@ -1923,6 +1957,21 @@ export function ImmersiveWorkspace() {
 									still need your review.
 								</p>
 							</>
+						)}
+
+						{view === "coverage" && (
+							<CoverageMatrixView
+								papers={papers}
+								experiments={experiments}
+								gaps={gaps}
+								dataReady={dataReady}
+								onSelectPaper={inspectPaper}
+								onSelectGap={inspectGap}
+								onSelectExperiment={showExperiment}
+								onDraftGap={draftCoverageGap}
+								onOpenLibrary={() => navigate("library")}
+								onDownload={downloadCoverage}
+							/>
 						)}
 
 						{view === "gaps" && (
