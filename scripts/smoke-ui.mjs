@@ -390,6 +390,33 @@ async function run() {
 			.count(),
 		1,
 	);
+
+	// The coverage matrix tags experiments (and saved method passages) with
+	// the attacks, metrics and other terms they name, including the
+	// researcher's own terms, and exports the matrix as a LaTeX table.
+	await clickNav(page, "Coverage matrix");
+	await page
+		.getByRole("combobox", { name: "Term type" })
+		.selectOption("metric");
+	await page.getByRole("textbox", { name: "Term name" }).fill("P95 latency");
+	await page.getByRole("button", { name: "Add term" }).click();
+	await page
+		.getByRole("button", { name: /^Attack FGSM with metric P95 latency/ })
+		.click();
+	await page
+		.getByRole("complementary", { name: "Cell details" })
+		.getByRole("button", { name: "Smoke-tested experiment" })
+		.waitFor();
+	const texPromise = page.waitForEvent("download");
+	await page.getByRole("button", { name: "LaTeX", exact: true }).click();
+	const tex = await readFile(await (await texPromise).path(), "utf8");
+	assert.match(tex, /\\begin\{tabular\}/);
+	assert.match(tex, /FGSM & \$\\star\$ \\\\/);
+	await page.screenshot({
+		path: `${screenshotDir}/06-coverage-matrix.png`,
+		fullPage: true,
+		animations: "disabled",
+	});
 	assert.deepEqual(errors, []);
 
 	const mobile = await browser.newContext({
@@ -427,11 +454,22 @@ async function run() {
 		),
 		true,
 	);
+	await mobilePage.getByRole("button", { name: "Open navigation" }).click();
+	await mobilePage.getByRole("button", { name: "Coverage matrix" }).click();
+	await mobilePage
+		.getByRole("heading", { name: "No coverage to map yet" })
+		.waitFor();
+	assert.equal(
+		await mobilePage.evaluate(
+			() => document.documentElement.scrollWidth <= window.innerWidth + 2,
+		),
+		true,
+	);
 	assert.deepEqual(errors, []);
 	await mobile.close();
 	await context.close();
 	console.log(
-		"Re:Gap browser smoke test passed (desktop, mobile, records, gaps, experiments, persistence).",
+		"Re:Gap browser smoke test passed (desktop, mobile, records, gaps, experiments, coverage, persistence).",
 	);
 }
 

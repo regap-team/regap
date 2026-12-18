@@ -24,13 +24,13 @@ test("demo workspace imports with the app's own validator", () => {
 	assert.equal(workspace.experiments.length, 4);
 });
 
-test("demo passages are source-checked and cite pages 3963–3964", () => {
+test("demo passages are source-checked and cite pages 3963–3964 and 3968", () => {
 	const [paper] = parseWorkspaceExport(demo).customPapers;
 	assert.equal(paper.doi, "10.1109/TDSC.2023.3341090");
-	assert.equal(paper.evidence.length, 5);
+	assert.equal(paper.evidence.length, 7);
 	for (const evidence of paper.evidence) {
 		assert.equal(evidence.verified, true);
-		assert.match(evidence.location, /^p\. 396[34], /);
+		assert.match(evidence.location, /^p\. 396[348], /);
 	}
 });
 
@@ -43,7 +43,7 @@ test("demo chain is fully traced from paper to every experiment", () => {
 	);
 	assert.ok(isFullyTraced(chain));
 	assert.equal(chain.experiments.length, 4);
-	assert.equal(chain.evidence.length, 5);
+	assert.equal(chain.evidence.length, 7);
 	assert.deepEqual(chain.missingEvidenceIds, []);
 });
 

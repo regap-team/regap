@@ -69,14 +69,14 @@ python fgsm_gradcam.py all --epochs 10 --per-class 100   # trains, then evaluate
 | `results/figures/` | Accuracy and similarity vs ε, SSIM histograms, example image and heatmap pairs |
 | `results/regap/results-fgsm-eps-*.json` | 20 class-balanced random samples per ε, in ReGap's `ExperimentResult[]` format |
 | `results/regap/regap-workspace-fgsm-gradcam.json` | A complete ReGap v3 workspace: one candidate gap and four completed experiments (one per ε) |
-| `results/regap/regap-demo-workspace.json` | **The final-demo workspace:** the same gap and experiments plus the Hardening paper (Abdukhamidov et al., TDSC 2024) with five source-checked passages from pp. 3963–3964, so the full Paper → Evidence → Gap → Experiment chain is traced |
+| `results/regap/regap-demo-workspace.json` | **The final-demo workspace:** the same gap and experiments plus the Hardening paper (Abdukhamidov et al., TDSC 2024) with seven source-checked passages from pp. 3963–3964 and 3968, so the full Paper → Evidence → Gap → Experiment chain is traced |
 | `build-demo-workspace.mjs` | Builds the demo workspace from the export above; the quotes are verbatim from the published PDF |
 | `validate-regap-export.mjs` | Checks the export against ReGap's own import validators |
 
 ## Load the results into ReGap
 
 - **Into an existing experiment:** in *Experiments*, use **Import results** on the experiment card and pick one `results-fgsm-eps-*.json`. Results are appended, IDs that are already present are skipped, and nothing else in the workspace changes.
-- **For the final demo:** *Import backup* with `regap-demo-workspace.json`. This **replaces** the browser's current workspace, so export a backup first. Traceability then shows one fully traced chain: the paper, its five quoted passages, the gap, and all four experiments.
+- **For the final demo:** *Import backup* with `regap-demo-workspace.json`. This **replaces** the browser's current workspace, so export a backup first. Traceability then shows one fully traced chain: the paper, its seven quoted passages, the gap, and all four experiments. The Coverage matrix then shows which attack × interpreter pairs the paper tested and where the FGSM × Grad-CAM experiments sit.
 - **Experiments only:** *Import backup* with `regap-workspace-fgsm-gradcam.json` gives the gap and experiments without the paper, for linking sources by hand.
 
 The panel's summary counts only the 20 logged samples per ε (for example, 80% flip rate at 8/255). Each experiment's *success metric* field states the full 1,000-image numbers.
