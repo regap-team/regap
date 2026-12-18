@@ -9,6 +9,7 @@ import "./traceability.css";
 import "./experiments.css";
 import "./pdf-reader.css";
 import "./collaboration.css";
+import "./coverage.css";
 
 const geistSans = localFont({
 	src: "./fonts/GeistVF.woff",
