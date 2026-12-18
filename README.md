@@ -18,7 +18,7 @@ pnpm install --frozen-lockfile
 pnpm --filter web dev
 ```
 
-Open **http://localhost:3000**. To see a complete example, choose **Import backup** in the sidebar and select `experiments/fgsm-gradcam/results/regap/regap-demo-workspace.json`. It loads a real paper with source-checked passages, a candidate gap, four FGSM experiments and 80 recorded results (choose **Merge** to keep your own records).
+Open **http://localhost:3000**. To see a complete example, choose **Import backup** in the sidebar and select `experiments/fgsm-gradcam/results/regap/regap-demo-workspace.json`. It loads two real papers with source-checked passages, a reviewed candidate gap with its review history, four FGSM experiments and 80 recorded results (choose **Merge** to keep your own records).
 
 Everything works offline in the browser. A few optional server settings turn on the shared features:
 

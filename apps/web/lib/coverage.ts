@@ -158,7 +158,8 @@ const VOCABULARY: Record<FacetId, Term[]> = {
 		term("Wide-ResNet", [/\bWide[- ]?ResNets?\b/i, /\bWRN-\d+-\d+\b/]),
 		term("VGG-$1", [/\bVGG[- ]?(11|13|16|19)\b/i]),
 		term("DenseNet-$1", [/\bDenseNet[- ]?(121|161|169|201)\b/i]),
-		term("Inception-v$1", [/\bInception[- ]?v?([34])\b/i]),
+		term("Inception-v$1", [/\bInception(?:Net)?[- ]?v?([34])\b/i]),
+		term("Xception", [/\bXception(?:Net)?\b/i]),
 		term(
 			"MobileNetV$1",
 			[/\bMobileNet[- ]?(?:V([123]))?(?![\w-])/i],
@@ -202,6 +203,7 @@ const VOCABULARY: Record<FacetId, Term[]> = {
 		term("SVHN", [/\bSVHN\b/]),
 		term("GTSRB", [/\bGTSRB\b/]),
 		term("CelebA", [/\bCelebA\b/]),
+		term("VGGFace2", [/\bVGG-?Face-?2\b/i]),
 		term("ADNI", [/\bADNI\b/]),
 		term("OASIS", [/\bOASIS(?:-\d)?\b/]),
 		term("BraTS", [/\bBraTS\b/]),
@@ -257,7 +259,7 @@ const VOCABULARY: Record<FacetId, Term[]> = {
 	metric: [
 		term("Attack success rate", [/\battack success rates?\b/i]),
 		term("IoU", [/(?<![\w-])IoU\b/, /\bintersection[- ]over[- ]union\b/i]),
-		term("SSIM", [/\bSSIM\b/]),
+		term("SSIM", [/\bSSIM\b/, /\bstructural similarity\b/i]),
 		term("Pearson r", [/\bPearson\b/]),
 		term("Spearman", [/\bSpearman\b/]),
 		term("Top-k intersection", [/\btop-?k intersection\b/i]),

@@ -178,6 +178,39 @@ test("normalises model and dataset versions", () => {
 	]);
 });
 
+// Verbatim passages from Chakraborty et al., CVPR Workshops 2022, pp. 187–189.
+test("tags the prior-work passages the demo review found", () => {
+	assert.deepEqual(
+		values(
+			"For our experiment, we study adversarial attacks on deep models such as VGG16, ResNet50, and ResNet101, and wide models such as InceptionNetv3 and XceptionNet using Fast Gradient Sign Method (FGSM).",
+			"model",
+		),
+		["VGG-16", "ResNet-50", "ResNet-101", "Inception-v3", "Xception"],
+	);
+	const nissim =
+		"These metrics are computed by comparing a Normalized Inverted Structural Similarity Index (NISSIM) metric of the Grad-CAM generated heatmap for samples from the original test set and samples from the adversarial test set.";
+	assert.deepEqual(values(nissim, "explainer"), ["Grad-CAM"]);
+	assert.deepEqual(values(nissim, "metric"), ["SSIM"]);
+	assert.deepEqual(
+		values(
+			"We generate results for both black-box attacks (attacks generated using ResNet50 and applied to all models) and a white-box attack (attacks generated for each model).",
+			"threat",
+		),
+		["Black-box", "White-box"],
+	);
+	assert.deepEqual(
+		values(
+			"For our case study, we will use a subset of 50 randomly chosen classes from VGGFace2 dataset.",
+			"dataset",
+		),
+		["VGGFace2"],
+	);
+	assert.deepEqual(
+		values("With one exception, InceptionNet v3 and VGG-Face2 agree.", "model"),
+		["Inception-v3"],
+	);
+});
+
 test("reports where each name appears, for highlighting", () => {
 	const text = "PGD on CIFAR-10 with CAM";
 	assert.deepEqual(

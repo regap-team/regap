@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { gapReviewLabel } from "./research-data.ts";
 import { describeMerge, mergeWorkspaces } from "./workspace-merge.ts";
 
 const passage = (id) => ({
@@ -138,4 +139,40 @@ test("an older gap edit in the backup does not overwrite a newer local edit", ()
 		describeMerge(report),
 		"Nothing new: every record in this backup is already in your workspace.",
 	);
+});
+
+test("a review merged from a backup marks the same gap version as reviewed", () => {
+	const review = {
+		id: "review-1",
+		decision: "retain",
+		query: "q",
+		rationale: "r",
+		sourceIds: ["manual-a"],
+		createdAt: "2026-12-02T00:00:00.000Z",
+	};
+	const current = {
+		customPapers: [paper("manual-a", [passage("evidence-a1")])],
+		customGaps: [gap()],
+		savedGapIds: [],
+		experiments: [],
+	};
+	const reviewed = {
+		...current,
+		customGaps: [gap({ confidence: "Evidence reviewed", reviews: [review] })],
+	};
+	const [merged] = mergeWorkspaces(current, reviewed).workspace.customGaps;
+	assert.equal(merged.confidence, "Evidence reviewed");
+	assert.equal(gapReviewLabel(merged), "Retained for investigation");
+
+	// A local edit after that review keeps the gap unreviewed.
+	const edited = {
+		...current,
+		customGaps: [
+			gap({ title: "Edited", updatedAt: "2026-12-03T00:00:00.000Z" }),
+		],
+	};
+	const [stillOpen] = mergeWorkspaces(edited, reviewed).workspace.customGaps;
+	assert.equal(stillOpen.title, "Edited");
+	assert.equal(stillOpen.confidence, "Needs validation");
+	assert.equal(gapReviewLabel(stillOpen), "Needs validation");
 });
