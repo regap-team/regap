@@ -1,7 +1,7 @@
 {
  "format": "regap-local-export",
  "version": 3,
- "exportedAt": "2026-12-03T20:57:40.000Z",
+ "exportedAt": "2026-12-18T13:36:00.000Z",
  "customPapers": [
   {
    "id": "manual-hardening-idls-tdsc-2024",
@@ -77,19 +77,83 @@
      "createdAt": "2026-12-03T20:57:40.000Z"
     }
    ]
+  },
+  {
+   "id": "imported-openalex-W4280520013",
+   "title": "Generalizing Adversarial Explanations with Grad-CAM",
+   "authors": "Tanmay Chakraborty, Utkarsh Trehan, Khawla Mallat, Jean-Luc Dugelay",
+   "year": 2022,
+   "venue": "IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops (CVPRW)",
+   "summary": "Gradient-weighted Class Activation Mapping (Grad-CAM), is an example-based explanation method that provides a gradient activation heat map as an explanation for Convolution Neural Network (CNN) models. The drawback of this method is that it cannot be used to generalize CNN behaviour. In this paper, we present a novel method that extends Grad-CAM from example-based explanations to a method for explaining global model behaviour. This is achieved by introducing two new metrics, (i) Mean Observed Dissimilarity (MOD) and (ii) Variation in Dissimilarity (VID), for model generalization. These metrics are computed by comparing a Normalized Inverted Structural Similarity Index (NISSIM) metric of the Grad-CAM generated heatmap for samples from the original test set and samples from the adversarial test set. For our experiment, we study adversarial attacks on deep models such as VGG16, ResNet50, and ResNet101, and wide models such as InceptionNetv3 and XceptionNet using Fast Gradient Sign Method (FGSM). We then compute the metrics MOD and VID for the automatic face recognition (AFR) use case with the VGGFace2 dataset. We observe a consistent shift in the region highlighted in the Grad-CAM heatmap, reflecting its participation to the decision making, across all models under adversarial attacks. The proposed method can be used to understand adversarial attacks and explain the behaviour of black box CNN models for image analysis.",
+   "limitation": "Face recognition only, with ImageNet-pretrained models. Reports dissimilarity as averages over the test set (MOD, VID) and compares each adversarial heatmap only with its own clean heatmap, without a baseline of unrelated image pairs.",
+   "doi": "10.1109/cvprw56347.2022.00031",
+   "url": "https://openaccess.thecvf.com/content/CVPR2022W/ArtOfRobust/papers/Chakraborty_Generalizing_Adversarial_Explanations_With_Grad-CAM_CVPRW_2022_paper.pdf",
+   "provenance": {
+    "provider": "OpenAlex",
+    "sourceId": "https://openalex.org/W4280520013",
+    "retrievedAt": "2026-12-18T13:19:00.000Z"
+   },
+   "evidence": [
+    {
+     "id": "evidence-chakraborty-abstract-fgsm-models",
+     "kind": "method",
+     "quote": "For our experiment, we study adversarial attacks on deep models such as VGG16, ResNet50, and ResNet101, and wide models such as InceptionNetv3 and XceptionNet using Fast Gradient Sign Method (FGSM).",
+     "location": "p. 187, Abstract",
+     "note": "Same attack as our case study. Their models are ImageNet-pretrained CNNs trained for face recognition; ours is a CIFAR-10 ResNet-18.",
+     "verified": true,
+     "createdAt": "2026-12-18T13:25:00.000Z"
+    },
+    {
+     "id": "evidence-chakraborty-abstract-nissim",
+     "kind": "method",
+     "quote": "These metrics are computed by comparing a Normalized Inverted Structural Similarity Index (NISSIM) metric of the Grad-CAM generated heatmap for samples from the original test set and samples from the adversarial test set.",
+     "location": "p. 187, Abstract",
+     "note": "Their measure is an inverted SSIM between clean and adversarial Grad-CAM maps, averaged over the test set. We report per-image SSIM and calibrate it against unrelated image pairs.",
+     "verified": true,
+     "createdAt": "2026-12-18T13:25:00.000Z"
+    },
+    {
+     "id": "evidence-chakraborty-abstract-consistent-shift",
+     "kind": "result",
+     "quote": "We observe a consistent shift in the region highlighted in the Grad-CAM heatmap, reflecting its participation to the decision making, across all models under adversarial attacks.",
+     "location": "p. 187, Abstract",
+     "note": "The prior answer to our broad question: FGSM does move Grad-CAM. It leaves open whether the move is visible per image at 32×32, where even unrelated images get similar maps.",
+     "verified": true,
+     "createdAt": "2026-12-18T13:25:00.000Z"
+    },
+    {
+     "id": "evidence-chakraborty-intro-threat-models",
+     "kind": "method",
+     "quote": "We generate results for both black-box attacks (attacks generated using ResNet50 and applied to all models) and a white-box attack (attacks generated for each model).",
+     "location": "p. 188, Sec. 1 Introduction",
+     "note": "Covers both threat models. Our case study is white-box only.",
+     "verified": true,
+     "createdAt": "2026-12-18T13:25:00.000Z"
+    },
+    {
+     "id": "evidence-chakraborty-pipeline-vggface2",
+     "kind": "method",
+     "quote": "For our case study, we will use a subset of 50 randomly chosen classes from VGGFace2 dataset.",
+     "location": "p. 189, Sec. 4.1 Case study pipeline",
+     "note": "Face identities, not CIFAR-10's 32×32 natural images.",
+     "verified": true,
+     "createdAt": "2026-12-18T13:25:00.000Z"
+    }
+   ]
   }
  ],
  "customGaps": [
   {
    "id": "gap-custom-fgsm-gradcam-stability",
-   "title": "Do Grad-CAM explanations stay plausible under FGSM attacks?",
-   "confidence": "Needs validation",
-   "description": "Small L∞ pixel perturbations (FGSM) may flip an image classifier's prediction while its Grad-CAM heatmap still looks like a reasonable explanation, so a user relying on the heatmap would not notice the attack. Case study: ResNet-18 on a CIFAR-10 subset.",
+   "title": "Do Grad-CAM explanations stay plausible under FGSM attacks on 32×32 images?",
+   "confidence": "Evidence reviewed",
+   "description": "Chakraborty et al. (2022) found that FGSM consistently shifts the region Grad-CAM highlights in face-recognition models, measured as an average over the test set. Their study does not cover low-resolution inputs such as 32×32 CIFAR-10 images, where Grad-CAM maps are coarse and even unrelated images can produce similar maps. This candidate asks whether, at that resolution, a fooled image's heatmap can still look like the clean one, so that a user relying on the heatmap would not notice the attack. Case study: ResNet-18 on a 1,000-image CIFAR-10 subset, calibrated against unrelated image pairs.",
    "sourceIds": [
-    "manual-hardening-idls-tdsc-2024"
+    "manual-hardening-idls-tdsc-2024",
+    "imported-openalex-W4280520013"
    ],
-   "nextStep": "Compare against PGD and an explanation-targeted attack (AdvEdge-style) on the same 1,000-image subset, and check whether a multi-interpreter check flags the stealthy flips.",
-   "updatedAt": "2026-12-03T20:57:40.000Z",
+   "nextStep": "Read Sim and Song (2025), who detect attacks on CIFAR-10 ResNet-18 from Grad-CAM maps, to see whether they already answer this. Then compare against PGD and an explanation-targeted attack (AdvEdge-style) on the same 1,000-image subset, and check whether a multi-interpreter check flags the stealthy flips.",
+   "updatedAt": "2026-12-18T13:32:00.000Z",
    "evidenceIds": [
     "evidence-hardening-abstract-susceptible",
     "evidence-hardening-intro-fool-both",
@@ -97,7 +161,88 @@
     "evidence-hardening-related-expected-differ",
     "evidence-hardening-contrib-frameworks",
     "evidence-hardening-contrib-interpreters",
-    "evidence-hardening-setup-models"
+    "evidence-hardening-setup-models",
+    "evidence-chakraborty-abstract-fgsm-models",
+    "evidence-chakraborty-abstract-nissim",
+    "evidence-chakraborty-abstract-consistent-shift",
+    "evidence-chakraborty-intro-threat-models",
+    "evidence-chakraborty-pipeline-vggface2"
+   ],
+   "history": [
+    {
+     "id": "version-fgsm-gradcam-first",
+     "savedAt": "2026-12-03T20:57:40.000Z",
+     "summary": "Earliest saved version",
+     "snapshot": {
+      "title": "Do Grad-CAM explanations stay plausible under FGSM attacks?",
+      "description": "Small L∞ pixel perturbations (FGSM) may flip an image classifier's prediction while its Grad-CAM heatmap still looks like a reasonable explanation, so a user relying on the heatmap would not notice the attack. Case study: ResNet-18 on a CIFAR-10 subset.",
+      "nextStep": "Compare against PGD and an explanation-targeted attack (AdvEdge-style) on the same 1,000-image subset, and check whether a multi-interpreter check flags the stealthy flips.",
+      "sourceIds": [
+       "manual-hardening-idls-tdsc-2024"
+      ],
+      "evidenceIds": [
+       "evidence-hardening-abstract-susceptible",
+       "evidence-hardening-intro-fool-both",
+       "evidence-hardening-intro-indistinguishable",
+       "evidence-hardening-related-expected-differ",
+       "evidence-hardening-contrib-frameworks",
+       "evidence-hardening-contrib-interpreters",
+       "evidence-hardening-setup-models"
+      ]
+     }
+    },
+    {
+     "id": "version-fgsm-gradcam-narrowed",
+     "savedAt": "2026-12-18T13:32:00.000Z",
+     "summary": "Changed title, description, next step, source papers, supporting passages",
+     "snapshot": {
+      "title": "Do Grad-CAM explanations stay plausible under FGSM attacks on 32×32 images?",
+      "description": "Chakraborty et al. (2022) found that FGSM consistently shifts the region Grad-CAM highlights in face-recognition models, measured as an average over the test set. Their study does not cover low-resolution inputs such as 32×32 CIFAR-10 images, where Grad-CAM maps are coarse and even unrelated images can produce similar maps. This candidate asks whether, at that resolution, a fooled image's heatmap can still look like the clean one, so that a user relying on the heatmap would not notice the attack. Case study: ResNet-18 on a 1,000-image CIFAR-10 subset, calibrated against unrelated image pairs.",
+      "nextStep": "Read Sim and Song (2025), who detect attacks on CIFAR-10 ResNet-18 from Grad-CAM maps, to see whether they already answer this. Then compare against PGD and an explanation-targeted attack (AdvEdge-style) on the same 1,000-image subset, and check whether a multi-interpreter check flags the stealthy flips.",
+      "sourceIds": [
+       "manual-hardening-idls-tdsc-2024",
+       "imported-openalex-W4280520013"
+      ],
+      "evidenceIds": [
+       "evidence-hardening-abstract-susceptible",
+       "evidence-hardening-intro-fool-both",
+       "evidence-hardening-intro-indistinguishable",
+       "evidence-hardening-related-expected-differ",
+       "evidence-hardening-contrib-frameworks",
+       "evidence-hardening-contrib-interpreters",
+       "evidence-hardening-setup-models",
+       "evidence-chakraborty-abstract-fgsm-models",
+       "evidence-chakraborty-abstract-nissim",
+       "evidence-chakraborty-abstract-consistent-shift",
+       "evidence-chakraborty-intro-threat-models",
+       "evidence-chakraborty-pipeline-vggface2"
+      ]
+     }
+    }
+   ],
+   "reviews": [
+    {
+     "id": "review-fgsm-gradcam-prior-work",
+     "decision": "revise",
+     "query": "FGSM Grad-CAM adversarial explanation",
+     "rationale": "Prior work already answers the broad question. The first OpenAlex result for this query, Chakraborty et al. (CVPR Workshops 2022), attacks VGG16, ResNet50, ResNet101, InceptionNetv3 and XceptionNet with FGSM on VGGFace2 faces and reports a consistent shift in the region Grad-CAM highlights across all models (p. 187). So whether FGSM moves Grad-CAM is not open. Their study covers face recognition only, reports averages over the test set, and compares each adversarial heatmap only with its own clean heatmap. Revise the candidate to what it leaves out: low-resolution 32×32 inputs, judged per image against a baseline of unrelated image pairs.",
+     "sourceIds": [
+      "manual-hardening-idls-tdsc-2024",
+      "imported-openalex-W4280520013"
+     ],
+     "createdAt": "2026-12-18T13:28:00.000Z"
+    },
+    {
+     "id": "review-fgsm-gradcam-narrowed",
+     "decision": "retain",
+     "query": "adversarial examples Grad-CAM saliency similarity; interpretation of adversarial examples Grad-CAM heatmap change",
+     "rationale": "Retained with the narrower scope. Two more searches found work that fools interpreters (Heo et al., NeurIPS 2019; Subramanya et al., 2018) and work that explains or detects attacks with saliency maps (Gu and Tresp, 2019; Sim and Song, Systems 2025). Judging by their abstracts, none measures whether a single fooled 32×32 image keeps a plausible Grad-CAM against a baseline of unrelated image pairs. Our case study points to an answer: on CIFAR-10 with ResNet-18, flipped predictions keep a mean CAM SSIM of 0.65 to 0.68, close to the 0.674 of unrelated image pairs, and 31% of images fooled at ε = 8/255 keep SSIM ≥ 0.8, close to the 29.5% of unrelated pairs. Remaining uncertainty: Sim and Song detect attacks on CIFAR-10 ResNet-18 from Grad-CAM maps and have not been read in full; the evidence covers one model and one dataset; SSIM on upsampled coarse maps may be the wrong measure. Retaining does not claim novelty.",
+     "sourceIds": [
+      "manual-hardening-idls-tdsc-2024",
+      "imported-openalex-W4280520013"
+     ],
+     "createdAt": "2026-12-18T13:36:00.000Z"
+    }
    ]
   }
  ],

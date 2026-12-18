@@ -1,5 +1,5 @@
 import { mergeEvidenceChecks } from "./evidence-check.ts";
-import type { WorkspaceExport } from "./research-data.ts";
+import { currentGapReview, type WorkspaceExport } from "./research-data.ts";
 import type { Gap, Paper } from "./research-models";
 import {
 	MAX_COMMENTS,
@@ -79,7 +79,7 @@ function mergeGap(current: Gap, incoming: Gap) {
 		current.evidenceChecks,
 		incoming.evidenceChecks,
 	);
-	const gap: Gap = {
+	const merged: Gap = {
 		...base,
 		...(evidenceChecks ? { evidenceChecks } : {}),
 		...(history ? { history } : {}),
@@ -94,6 +94,11 @@ function mergeGap(current: Gap, incoming: Gap) {
 				}
 			: {}),
 	};
+	// A review of the version that was kept marks the gap as reviewed, even when
+	// the review came from the other copy.
+	const gap: Gap = currentGapReview(merged)
+		? { ...merged, confidence: "Evidence reviewed" }
+		: merged;
 	const changed =
 		base === incoming ||
 		sourceIds.length !== current.sourceIds.length ||
