@@ -174,3 +174,50 @@ test("both providers failing returns an actionable error instead of fictional pa
 	);
 	assert.equal(count, 0);
 });
+
+test("an exact title match comes first when search falls back to Crossref", async () => {
+	const title =
+		"Hardening Interpretable Deep Learning Systems: Investigating Adversarial Threats and Defenses";
+	const item = (index, itemTitle) => ({
+		...crossrefWork,
+		DOI: `10.1109/example.${index}`,
+		title: [itemTitle],
+	});
+	// The order Crossref's relevance ranking returned on Dec 4: the paper itself was 5th.
+	const items = [
+		item(
+			1,
+			"Interpretable Deep Learning: Interpretation, Interpretability, Trustworthiness",
+		),
+		item(2, "Adversarial Threats to Deep Learning Systems"),
+		item(3, "Investigating Adversarial Defenses for Interpretable Systems"),
+		item(4, "Hardening Deep Learning Systems Against Adversarial Threats"),
+		item(5, title),
+		item(6, "Deep Learning Systems: Threats and Defenses"),
+	];
+	const search = (query) =>
+		searchScholarlyPapers(query, async (url) =>
+			url.hostname === "api.openalex.org"
+				? new Response("rate limited", { status: 429 })
+				: Response.json({ status: "ok", message: { items } }),
+		);
+
+	const exact = await search(title);
+	assert.equal(exact[0].title, title);
+	assert.deepEqual(
+		exact.slice(1).map((paper) => paper.doi),
+		[
+			"10.1109/example.1",
+			"10.1109/example.2",
+			"10.1109/example.3",
+			"10.1109/example.4",
+			"10.1109/example.6",
+		],
+	);
+	// Without its subtitle, and in a different case.
+	const short = await search("hardening interpretable deep learning systems");
+	assert.equal(short[0].title, title);
+	// A topic search keeps the provider's order.
+	const topic = await search("deep learning");
+	assert.equal(topic[0].doi, "10.1109/example.1");
+});

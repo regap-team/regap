@@ -87,11 +87,7 @@ export function RelatedPapersDialog({
 					throw new Error("The citation service returned incomplete data.");
 				setData(body);
 				setTab(
-					body.references.length
-						? "references"
-						: body.citedBy.length
-							? "citedBy"
-							: "similar",
+					TABS.find((item) => body[item.id].length > 0)?.id ?? "references",
 				);
 			})
 			.catch((failure: unknown) => {
@@ -110,6 +106,19 @@ export function RelatedPapersDialog({
 	}, [paper]);
 
 	const list: RelatedPaper[] = data ? data[tab] : [];
+	// Only relations with papers to show get a tab; counts the provider knows
+	// but cannot list (Crossref has no citing-paper list) are explained instead.
+	const tabs = data ? TABS.filter((item) => data[item.id].length > 0) : [];
+	const unlisted = data
+		? [
+				!data.references.length && data.referenceCount > 0
+					? `${data.referenceCount.toLocaleString()} ${data.referenceCount === 1 ? "reference" : "references"}`
+					: "",
+				!data.citedBy.length && data.citedByCount > 0
+					? `${data.citedByCount.toLocaleString()} citing ${data.citedByCount === 1 ? "paper" : "papers"}`
+					: "",
+			].filter(Boolean)
+		: [];
 
 	return (
 		<div className="modal-backdrop">
@@ -155,14 +164,28 @@ export function RelatedPapersDialog({
 						{error}
 					</p>
 				)}
-				{data && (
+				{data && tabs.length === 0 && (
+					<p className="research-feedback" role="status">
+						{data.provider} has no related papers to list for this paper yet.
+					</p>
+				)}
+				{data && unlisted.length > 0 && (
+					<p className="research-help">
+						{data.provider} knows of {unlisted.join(" and ")}, but returned no
+						list.
+						{data.provider === "Crossref"
+							? " Try again later for OpenAlex's fuller lists."
+							: ""}
+					</p>
+				)}
+				{data && tabs.length > 0 && (
 					<>
 						<div
 							className="related-tabs"
 							role="tablist"
 							aria-label="Relation type"
 						>
-							{TABS.map((item) => (
+							{tabs.map((item) => (
 								<button
 									key={item.id}
 									type="button"
