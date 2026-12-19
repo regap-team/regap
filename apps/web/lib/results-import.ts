@@ -26,6 +26,21 @@ export function formatEpsilon(value: number) {
 		: value.toFixed(4);
 }
 
+/** The budgets an experiment's results were logged at, e.g. "8/255" or "4/255, 8/255". */
+export function epsilonSummary(
+	results: Array<Pick<ExperimentResult, "epsilon">>,
+): string | undefined {
+	const labels = [
+		...new Set(
+			results
+				.map((result) => result.epsilon)
+				.sort((a, b) => a - b)
+				.map(formatEpsilon),
+		),
+	];
+	return labels.length ? labels.join(", ") : undefined;
+}
+
 /** RFC 4180 CSV: quoted fields, doubled quotes, CRLF or LF line ends. */
 export function parseCsv(text: string): string[][] {
 	const rows: string[][] = [];

@@ -36,6 +36,9 @@ import os
 import pickle
 import platform
 import random
+import shlex
+import subprocess
+import sys
 import tarfile
 import time
 import urllib.request
@@ -114,6 +117,35 @@ def pick_device(name: str) -> torch.device:
 
 def now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
+
+def code_commit() -> str | None:
+    """The git commit this script ran from, marked "-dirty" if the script had local edits."""
+    here = Path(__file__).resolve().parent
+    try:
+        commit = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=here, capture_output=True, text=True, check=True, timeout=10
+        ).stdout.strip()
+        edited = subprocess.run(
+            ["git", "diff", "--quiet", "HEAD", "--", Path(__file__).name], cwd=here, timeout=10
+        ).returncode != 0
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return f"{commit}-dirty" if commit and edited else commit or None
+
+
+def run_command() -> str:
+    return " ".join(["python", Path(sys.argv[0]).name, *map(shlex.quote, sys.argv[1:])])
+
+
+def hardware(device: torch.device) -> str:
+    if device.type == "cuda":
+        return f"GPU: {torch.cuda.get_device_name(device)}"
+    cpu = platform.processor() or platform.machine()
+    cores = f"{os.cpu_count()} logical cores, {torch.get_num_threads()} torch threads"
+    if device.type == "mps":
+        return f"Apple GPU (MPS) on {cpu}, {cores}"
+    return f"CPU: {cpu}, {cores}"
 
 
 # ---------------------------------------------------------------------------- data
@@ -535,9 +567,13 @@ def evaluate(args) -> dict:
             "stealthy_definition": f"clean-correct, fooled by FGSM, and predicted-class CAM SSIM >= {args.stealth_ssim}",
             "seed": args.seed,
             "device": str(device),
+            "hardware": hardware(device),
             "torch": torch.__version__,
             "torchvision": torchvision.__version__,
+            "numpy": np.__version__,
             "python": platform.python_version(),
+            "code_commit": code_commit(),
+            "command": run_command(),
         },
         "clean": {
             "accuracy_full_test_10k": round(full_acc, 4),

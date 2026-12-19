@@ -45,6 +45,7 @@ python fgsm_gradcam.py all --epochs 10 --per-class 100   # trains, then evaluate
 - **Evaluate an existing checkpoint:** `python fgsm_gradcam.py evaluate --checkpoint results/resnet18_cifar10.pt`.
 - **Determinism:** seeds are fixed for Python, NumPy and torch, and deterministic algorithms are enabled. Re-running the evaluation on the same checkpoint reproduces every number in `metrics.csv` and `metrics.json` (only the timestamps change). Retraining on a different device or thread count can give slightly different weights and so slightly different numbers.
 - **Data:** CIFAR-10 is downloaded from the official Toronto URL, with Google's Keras mirror as a fallback. Both are checked against the official MD5 `c58f30108f718f92721af3b95e74349a`.
+- **Run setup:** the `setup` block of `metrics.json` records the dataset, subset hash, model, checkpoint SHA-256, attack, explainer, control, seed and software versions, and from this version on also the hardware, the git commit the script ran from (marked `-dirty` if the script had local edits) and the exact command. **Fill from metrics.json** on an experiment's Reproducibility card in ReGap reads it. The committed results predate those three fields, so the demo workspace records the commit that added them along with this script (`895e5b2`) and the command above.
 - **Weights:** the checkpoint (43 MB) is not committed. The weights used here have SHA-256 `fca1b009ed1641cdac11337099ec9ceb66962c7329c1359eace8ea2295237223`.
 
 ### Method details
@@ -69,7 +70,7 @@ python fgsm_gradcam.py all --epochs 10 --per-class 100   # trains, then evaluate
 | `results/figures/` | Accuracy and similarity vs ε, SSIM histograms, example image and heatmap pairs |
 | `results/regap/results-fgsm-eps-*.json` | 20 class-balanced random samples per ε, in ReGap's `ExperimentResult[]` format |
 | `results/regap/regap-workspace-fgsm-gradcam.json` | A complete ReGap v3 workspace: one candidate gap and four completed experiments (one per ε) |
-| `results/regap/regap-demo-workspace.json` | **The final-demo workspace:** the same experiments plus two papers with source-checked passages: the Hardening paper (Abdukhamidov et al., TDSC 2024; seven passages from pp. 3963–3964 and 3968) and the prior work the gap review found (Chakraborty et al., CVPR Workshops 2022; five passages from pp. 187–189). The gap carries its review history: a *revise* decision after the prior work turned up, the edit that narrowed it to 32×32 images, and a *retain* decision |
+| `results/regap/regap-demo-workspace.json` | **The final-demo workspace:** the same experiments plus two papers with source-checked passages: the Hardening paper (Abdukhamidov et al., TDSC 2024; seven passages from pp. 3963–3964 and 3968) and the prior work the gap review found (Chakraborty et al., CVPR Workshops 2022; five passages from pp. 187–189). The gap carries its review history: a *revise* decision after the prior work turned up, the edit that narrowed it to 32×32 images, and a *retain* decision. Each experiment carries its complete run setup (Reproducibility card) |
 | `build-demo-workspace.mjs` | Builds the demo workspace from the export above; the quotes are verbatim from the published PDFs |
 | `validate-regap-export.mjs` | Checks the export against ReGap's own import validators |
 

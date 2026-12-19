@@ -1,3 +1,4 @@
+import { setupCompleteness } from "./experiment-setup.ts";
 import type { Experiment, ExperimentStatus } from "./research-data.ts";
 import type {
 	Gap,
@@ -16,6 +17,8 @@ export type ExperimentSnapshot = {
 	metric: string;
 	status: ExperimentStatus;
 	resultCount: number;
+	/** Required run-setup items recorded (absent in versions saved before setups existed). */
+	setupRecorded?: number;
 };
 
 export type ExperimentVersion = {
@@ -54,6 +57,9 @@ export function experimentSnapshot(experiment: Experiment): ExperimentSnapshot {
 		metric: experiment.metric,
 		status: experiment.status,
 		resultCount: experiment.results?.length ?? 0,
+		...(experiment.setup
+			? { setupRecorded: setupCompleteness(experiment.setup).recorded }
+			: {}),
 	};
 }
 
@@ -129,6 +135,14 @@ export function diffExperimentSnapshots(
 		});
 	if (before.resultCount !== after.resultCount)
 		changes.push(countChange("Results", before.resultCount, after.resultCount));
+	if ((before.setupRecorded ?? 0) !== (after.setupRecorded ?? 0))
+		changes.push(
+			countChange(
+				"Run setup items",
+				before.setupRecorded ?? 0,
+				after.setupRecorded ?? 0,
+			),
+		);
 	return changes;
 }
 
@@ -334,7 +348,12 @@ export function isExperimentVersion(
 			snap.status === "complete") &&
 		typeof snap.resultCount === "number" &&
 		Number.isInteger(snap.resultCount) &&
-		snap.resultCount >= 0
+		snap.resultCount >= 0 &&
+		(snap.setupRecorded === undefined ||
+			(typeof snap.setupRecorded === "number" &&
+				Number.isInteger(snap.setupRecorded) &&
+				snap.setupRecorded >= 0 &&
+				snap.setupRecorded <= 100))
 	);
 }
 

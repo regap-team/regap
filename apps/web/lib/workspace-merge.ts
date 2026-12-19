@@ -1,4 +1,5 @@
 import { mergeEvidenceChecks } from "./evidence-check.ts";
+import { newerSetup } from "./experiment-setup.ts";
 import { currentGapReview, type WorkspaceExport } from "./research-data.ts";
 import type { Gap, Paper } from "./research-models";
 import {
@@ -177,7 +178,10 @@ export function mergeWorkspaces(
 		);
 		const historyAdded =
 			(history?.length ?? 0) !== (experiment.history?.length ?? 0);
-		if (results.added === 0 && !historyAdded) return experiment;
+		const setup = newerSetup(experiment.setup, other.setup);
+		const setupChanged = setup !== experiment.setup;
+		if (results.added === 0 && !historyAdded && !setupChanged)
+			return experiment;
 		report.experiments.updated += 1;
 		report.results.added += results.added;
 		// The plan text and status follow whichever side saved a version last.
@@ -190,6 +194,7 @@ export function mergeWorkspaces(
 			...(otherIsNewer ? other : experiment),
 			results: results.merged,
 			...(history ? { history } : {}),
+			...(setup ? { setup } : {}),
 		};
 	});
 	const knownExperiments = new Set(experiments.map((e) => e.id));

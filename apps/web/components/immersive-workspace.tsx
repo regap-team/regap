@@ -55,6 +55,7 @@ import {
 	buildExperimentSeries,
 	ExperimentSeries,
 } from "@/components/experiment-series";
+import { ExperimentSetupCard } from "@/components/experiment-setup";
 import { GapDiscussion } from "@/components/gap-discussion";
 import { GapReviewPanel } from "@/components/gap-review-panel";
 import { GapSuggestionsDialog } from "@/components/gap-suggestions-dialog";
@@ -91,6 +92,7 @@ import {
 	isEvidenceCheck,
 	mergeEvidenceChecks,
 } from "@/lib/evidence-check";
+import type { ExperimentSetup } from "@/lib/experiment-setup";
 import {
 	currentGapReview,
 	doiUrl,
@@ -1204,6 +1206,14 @@ export function ImmersiveWorkspace() {
 
 	function updateExperimentStatus(id: string, status: ExperimentStatus) {
 		changeExperiment(id, (experiment) => ({ ...experiment, status }));
+	}
+
+	function saveExperimentSetup(
+		id: string,
+		setup: ExperimentSetup,
+		summary: string,
+	) {
+		changeExperiment(id, (experiment) => ({ ...experiment, setup }), summary);
 	}
 
 	/** Returns false when the result would push saved experiments past a safe localStorage size. */
@@ -2365,6 +2375,10 @@ export function ImmersiveWorkspace() {
 																	onAddResult={addExperimentResult}
 																	onImportResults={importExperimentResults}
 																	onRemoveResult={removeExperimentResult}
+																/>
+																<ExperimentSetupCard
+																	experiment={experiment}
+																	onSave={saveExperimentSetup}
 																/>
 																<VersionHistory
 																	label="Plan history"

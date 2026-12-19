@@ -391,6 +391,45 @@ async function run() {
 		1,
 	);
 
+	// The reproducibility card fills from the setup block of an experiment
+	// script's metrics.json (ε comes from the logged results), names what is
+	// missing, and copies a LaTeX table for a paper's appendix.
+	const setupCard = page
+		.locator(".experiment-card")
+		.filter({ hasText: "Smoke-tested experiment" })
+		.locator(".setup-panel");
+	await setupCard
+		.getByLabel("metrics.json to fill the run setup from")
+		.setInputFiles("experiments/fgsm-gradcam/results/metrics.json");
+	await setupCard
+		.getByText(
+			"Filled 11 items from metrics.json. Still missing: code commit, command.",
+		)
+		.waitFor();
+	assert.equal(await setupCard.getByText("8/255", { exact: true }).count(), 1);
+	await setupCard.getByRole("button", { name: "Edit setup" }).click();
+	await setupCard.getByLabel("Code commit").fill("895e5b2");
+	await setupCard
+		.getByLabel("Command")
+		.fill("python fgsm_gradcam.py all --epochs 10 --per-class 100");
+	await setupCard.getByRole("button", { name: "Save setup" }).click();
+	await setupCard.getByText("Complete").waitFor();
+	await page.evaluate(() => {
+		window.__copied = [];
+		navigator.clipboard.writeText = async (text) => {
+			window.__copied.push(text);
+		};
+	});
+	await setupCard.getByRole("button", { name: "LaTeX" }).click();
+	await setupCard.getByText(/Copied the LaTeX table/).waitFor();
+	const [latex] = await page.evaluate(() => window.__copied);
+	assert.match(
+		latex,
+		/Code commit & \\raggedright \\texttt\{895e5b2\}\\tabularnewline/,
+	);
+	assert.match(latex, /Budget \(\$\\varepsilon\$\) & \\raggedright 8\/255/);
+	assert.match(latex, /13 of 13 required items recorded\./);
+
 	// The coverage matrix tags experiments (and saved method passages) with
 	// the attacks, metrics and other terms they name, including the
 	// researcher's own terms, and exports the matrix as a LaTeX table.

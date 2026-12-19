@@ -1,0 +1,232 @@
+/* Reproducibility card under an experiment's results: run setup, completeness
+   score and Markdown/LaTeX exports. Uses the workspace tokens, so both themes
+   follow. */
+
+.setup-panel {
+	margin-top: 22px;
+	padding-top: 18px;
+	border-top: 1px solid var(--rg-border);
+}
+
+.setup-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+/* ---------- Completeness score ---------- */
+
+.setup-score {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin-top: 14px;
+	color: var(--rg-secondary);
+	font-size: 12px;
+}
+
+.setup-score p {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 4px 10px;
+	min-width: 0;
+}
+
+.setup-score strong {
+	color: var(--rg-text);
+	font-variant-numeric: tabular-nums;
+	font-weight: 700;
+}
+
+.setup-meter {
+	flex: none;
+	width: 120px;
+	height: 6px;
+	overflow: hidden;
+	border-radius: 99px;
+	background: var(--rg-border-soft);
+}
+
+.setup-meter > span {
+	display: block;
+	height: 100%;
+	border-radius: inherit;
+	background: var(--rg-pending);
+	transition: width 240ms ease;
+}
+
+.setup-score.is-complete .setup-meter > span {
+	background: var(--rg-verified);
+}
+
+.setup-missing {
+	color: var(--rg-pending);
+}
+
+.setup-complete {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	color: var(--rg-verified);
+	font-weight: 650;
+}
+
+/* ---------- Recorded values ---------- */
+
+.setup-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0 28px;
+	margin-top: 14px;
+	border-top: 1px solid var(--rg-border);
+}
+
+.setup-group {
+	min-width: 0;
+	padding: 12px 0 4px;
+}
+
+.setup-group h4 {
+	margin-bottom: 6px;
+	color: var(--rg-muted);
+	font-size: 9px;
+	font-weight: 750;
+	letter-spacing: 1.4px;
+	text-transform: uppercase;
+}
+
+.setup-group dl > div {
+	display: grid;
+	grid-template-columns: 9.5rem minmax(0, 1fr);
+	gap: 12px;
+	padding: 6px 0;
+	border-bottom: 1px solid var(--rg-border-soft);
+}
+
+.setup-group dl > div:last-child {
+	border-bottom: 0;
+}
+
+.setup-group dt {
+	color: var(--rg-secondary);
+	font-size: 11.5px;
+}
+
+.setup-group dd {
+	min-width: 0;
+	color: var(--rg-text);
+	font-size: 12px;
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+
+.setup-mono {
+	font-family: var(--font-geist-mono), monospace;
+	font-size: 11px;
+}
+
+.setup-group dd.setup-hash {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	overflow-wrap: normal;
+}
+
+.setup-group dd.setup-empty {
+	color: var(--rg-pending);
+	font-style: italic;
+}
+
+/* ---------- Footer: source and exports ---------- */
+
+.setup-footer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px 16px;
+	margin-top: 12px;
+	color: var(--rg-muted);
+	font-size: 11px;
+}
+
+.setup-exports {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+
+/* ---------- Edit form ---------- */
+
+.setup-form {
+	display: grid;
+	gap: 14px;
+	margin-top: 14px;
+}
+
+.setup-form fieldset {
+	display: grid;
+	gap: 10px;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.setup-form legend {
+	margin-bottom: 8px;
+	padding: 0;
+	color: var(--rg-muted);
+	font-size: 9px;
+	font-weight: 750;
+	letter-spacing: 1.4px;
+	text-transform: uppercase;
+}
+
+.setup-form .result-form-row {
+	row-gap: 10px;
+}
+
+.setup-optional {
+	color: var(--rg-muted);
+	font-weight: 500;
+}
+
+.setup-form-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 10px;
+}
+
+@media (max-width: 980px) {
+	.setup-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+@media (max-width: 640px) {
+	.setup-panel .result-panel-head > div:first-child {
+		flex-basis: 100%;
+	}
+
+	.setup-score {
+		align-items: flex-start;
+		flex-direction: column;
+		gap: 8px;
+	}
+
+	.setup-group dl > div {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 2px;
+	}
+
+	.setup-form .result-form-row {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.setup-footer {
+		align-items: flex-start;
+		flex-direction: column;
+	}
+}

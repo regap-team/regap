@@ -5,6 +5,7 @@ import {
 	summarizeResults,
 	type WorkspaceExport,
 } from "./research-data.ts";
+import { setupMarkdown } from "./setup-export.ts";
 
 const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
 const epsilonLabel = (value: number) =>
@@ -97,6 +98,7 @@ export function buildResearchReport(workspace: WorkspaceExport): string {
 			`Metric: ${experiment.metric}`,
 			"",
 		);
+		if (experiment.setup) lines.push(setupMarkdown(experiment.setup));
 		const results = experiment.results ?? [];
 		if (results.length === 0) continue;
 		const summary = summarizeResults(results);
