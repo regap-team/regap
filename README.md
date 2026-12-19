@@ -1,12 +1,24 @@
 # Re:Gap
-**Live demo:** https://regap-chi.vercel.app
-**A visual, evidence-first workspace for research discovery.**
 
-Re:Gap helps researchers organize literature, inspect limitations, explore candidate research gaps, and translate research questions into concrete experiment plans. Its interactive perspective graph displays links between papers and gap candidates.
+**An evidence-first workspace for finding a research gap you can defend.** Papers, quoted passages, candidate gaps, experiments and their results stay linked, so every claim traces back to the page it came from.
+
+**Live demo:** https://regap-chi.vercel.app · **Repository:** [github.com/regap-team/regap](https://github.com/regap-team/regap)
+
+![The Re:Gap overview of the case study: the research question, its evidence trail and the key finding](docs/screenshots/journal-redesign/2-overview-light.png)
 
 > **Scope:** Re:Gap supports real scholarly search/import and a human-reviewed evidence workflow. Bundled examples are fictional, labeled and hidden by default (use **Show sample data** to bring them back). Metadata retrieval does not verify scientific claims; source passages and gap decisions need human review. Records stay in this browser unless you export them or turn on optional team sync. PDFs are read in the browser. Optional AI gap suggestions only cite passages you saved, and you confirm every gap yourself.
 
-**Repository:** [github.com/regap-team/regap](https://github.com/regap-team/regap)
+## The case study
+
+Open the live demo and choose **Open the case study**. It loads one complete research thread, built in Re:Gap from the literature to the experiment:
+
+- **Question.** Do Grad-CAM explanations stay plausible under FGSM attacks on 32×32 images?
+- **Evidence.** Two papers, Abdukhamidov et al. (IEEE TDSC, 2024) and Chakraborty et al. (CVPR Workshops, 2022), with 12 passages checked against their PDFs.
+- **Review.** Chakraborty et al. already show that FGSM shifts Grad-CAM on face recognition, so the gap was narrowed to low-resolution inputs judged against unrelated image pairs, and retained.
+- **Experiment.** ResNet-18 on a class-balanced 1,000-image CIFAR-10 subset, FGSM at ε = 1/255 to 8/255, Grad-CAM on layer 4. Code, data checks and full results are in [experiments/fgsm-gradcam](experiments/fgsm-gradcam/README.md).
+- **Finding.** At ε = 1/255, FGSM already drops accuracy from 89.1% to 55.2%, yet about a third of the fooled images keep a heatmap with SSIM ≥ 0.8 to the clean one. Unrelated image pairs reach a mean SSIM of 0.674, so on 32×32 inputs Grad-CAM's coarse maps cannot tell an attacked image from a clean one.
+
+![Original vs. perturbed: FGSM at ε = 2/255 moves the label from dog to cat while the Grad-CAM heatmap keeps an SSIM of 0.97](docs/screenshots/journal-redesign/4-original-vs-perturbed-light.png)
 
 ## Quick start
 
@@ -18,7 +30,7 @@ pnpm install --frozen-lockfile
 pnpm --filter web dev
 ```
 
-Open **http://localhost:3000**. To see a complete example, choose **Import backup** in the sidebar and select `experiments/fgsm-gradcam/results/regap/regap-demo-workspace.json`. It loads two real papers with source-checked passages, a reviewed candidate gap with its review history, four FGSM experiments with complete run setups and 80 recorded results (choose **Merge** to keep your own records).
+Open **http://localhost:3000** and choose **Open the case study** to load a complete example: two real papers with source-checked passages, a reviewed candidate gap with its review history, and four FGSM experiments with complete run setups and 80 recorded results, each with its input image and heatmap. The same file is `experiments/fgsm-gradcam/results/regap/regap-demo-workspace.json`; **Import backup** in the sidebar loads it into a workspace that already has records (choose **Merge** to keep them).
 
 Everything works offline in the browser. A few optional server settings turn on the shared features:
 
@@ -33,7 +45,7 @@ Copy `apps/web/.env.example` to `apps/web/.env.local` to set them locally, or ad
 
 ## What works
 
-- **Overview:** A responsive workspace with a draggable, zoomable **3D-projected knowledge graph**. Clicking a paper or gap node opens its evidence context in the source inspector.
+- **Overview:** For the candidate gap you are working on: the research question and its review status, the run setup, the trail from papers and passages to experiments and results, the key finding with a chart across perturbation budgets, and the clearest original-vs-perturbed example. Below it, a draggable, zoomable **3D-projected research map**; clicking a paper or gap node opens its evidence in the source inspector. A first visit opens on a welcome screen with the case study one click away.
 - **Paper library:** Search and sort, add custom papers (title, authors, year, venue, notes, optional DOI/source URL), inspect papers, open manually supplied source links, and delete manually added records.
 - **Scholarly search/import:** Use **Find papers** to search OpenAlex by topic or title, with automatic Crossref fallback when OpenAlex is rate-limited or unavailable. Import source metadata with provider IDs and retrieval timestamps. DOI, URL and normalized-title checks prevent duplicate imports, including matches to manually entered papers. Missing abstracts and venues stay explicitly unavailable. Search handles loading, failure, timeout and empty results.
 - **Evidence capture:** On a real paper's inspector, use **Add source evidence** to save an exact quote, page/section, type, interpretation and a source-check flag. Limitation entries update the paper's displayed limitation. Select these passages when creating or editing a candidate gap.
@@ -42,21 +54,22 @@ Copy `apps/web/.env.example` to `apps/web/.env.local` to set them locally, or ad
 - **Research notebook:** Export real paper records, passages, gap review history and linked experiment plans as Markdown using **Export research notebook**. Fictional seed records are excluded.
 - **Gap explorer:** Create your own candidate research questions, link them to papers, inspect evidence, shortlist ideas, delete your own candidates, and create experiments from them. Custom gaps are saved locally. The graph prioritizes papers linked to the visible gaps.
 - **Experiment planning:** Save hypotheses, baselines, and success metrics; track status as planned, in progress, or completed; delete plans.
-- **Result comparison:** On any experiment, **Record result** logs one sample's original vs. adversarially perturbed outcome (attack, ε, predicted label, confidence, an optional Grad-CAM heatmap image and an optional heatmap similarity score). Results appear in a side-by-side panel with per-experiment totals: how often the prediction changed, mean confidence shift and mean similarity. Heatmaps are downscaled to 256 px in the browser so they fit in local storage.
+- **Result comparison:** On any experiment, **Record result** logs one sample's original vs. adversarially perturbed outcome (attack, ε, predicted label, confidence, an optional Grad-CAM heatmap image and an optional heatmap similarity score). Results appear in a side-by-side panel with per-experiment totals: how often the prediction changed, mean confidence shift and mean similarity. When a result carries the input itself (`image`, as `experiments/fgsm-gradcam` writes), the panel shows each input beside its heatmap. Heatmaps are downscaled to 256 px in the browser so they fit in local storage.
 - **PDF reader:** On a real paper, **Open PDF reader** loads a PDF you own (kept in this browser's IndexedDB, never uploaded). Select text on the page to save it as a source-checked passage with the page number filled in, set the printed number of the first PDF page so citations use journal page numbers, and use **Check saved quotes** to confirm each saved passage appears in the PDF word for word.
 - **Search and filters:** The top search lists matching papers, passages, gaps and experiments as you type (arrow keys and Enter to open one). The library, gap explorer and trace view each have filters, for example papers with unchecked passages, gaps that still need evidence, or incomplete trace chains.
 - **BibTeX and trace report:** **BibTeX** in the library downloads `regap-references.bib` for your real papers. **Print report** in the trace view opens a printable traceability report (paper → passage → gap → experiment → results) that can be saved as PDF.
 - **Merge on import:** **Import backup** asks whether to merge the backup into the current workspace (records are combined by ID and nothing is deleted) or replace it.
 - **Team sync (optional):** When the deployment has a database configured, teammates can create accounts, create or join a team with a join code, and sync a shared team workspace. Sync merges both sides and never deletes records. Without the database the app works exactly as before, offline and local-first.
 - **AI gap suggestions:** **Suggest gaps** in the gap explorer reads the passages saved on your papers and proposes candidate gaps. Every suggestion cites your own saved quotes (suggestions citing anything else are dropped), and nothing is saved until you open it in the normal gap form, edit it and create it. With `GEMINI_API_KEY` (free) set on the server it uses Google Gemini; without a key it falls back to offline keyword matching (shared limitations across papers, explicit open problems and testable assumptions).
-- **Traceability graph:** The trace view opens as a zoomable node map of papers → quoted evidence → gaps → experiments. Click a gap to light up its chain (click a passage or paper to see just its path), drag to pan, scroll or pinch to zoom, and open any node in the inspector. **Cards** switches back to the column layout.
+- **Traceability graph:** The trace view opens as a zoomable node map of papers → quoted evidence → gaps → experiments, at a readable zoom centred on the first gap, with each paper placed beside its own passages and column headers that stay in view. Click a gap to light up its chain (click a passage or paper to see just its path), drag to pan, scroll or pinch to zoom, **Fit** to see the whole map, and open any node in the inspector. **Cards** switches back to the column layout.
 - **AI evidence check:** **Check with AI** in a gap's inspector asks the AI model whether each linked quote supports the gap, is weak support, or contradicts it, with a one-line reason. Verdicts appear as badges on evidence cards and as coloured links in the graph, are saved with the gap (and in exports), and are marked outdated when the gap wording or quote changes. Without an AI key, or if the AI call fails, it falls back to offline keyword matching and says so.
 - **Related papers:** **Find related papers** on a paper follows its citations through OpenAlex: what it cites, what cites it and similar work, ranked by citation count, each importable in one click. Without OpenAlex it falls back to the Crossref reference list when the paper has a DOI.
 - **Import experiment runs:** **Import runs** in Experiments reads the files an experiment script writes (the `results-*.json` files from `experiments/fgsm-gradcam`, or any CSV with one row per sample; a template is included) and creates one experiment per attack and ε. Re-importing the same files only adds new samples. **Import results** on an experiment also accepts several JSON or CSV files at once.
 - **Reproducibility card:** Every experiment has a **Run setup** card with what a reader needs to repeat the run: dataset, subset and its hash, model and checkpoint SHA-256, attack and ε, explainer and control, seed, code commit, command, software and hardware. **Fill from metrics.json** reads the `setup` block an experiment script writes (as `experiments/fgsm-gradcam` does) and takes ε from the experiment's logged results. A completeness score names what is still missing. **Copy as Markdown** gives a table for a README and **Copy as LaTeX** a booktabs table for a paper's appendix. The setup is kept in the experiment's version history, in backups and team sync, and in the research notebook and printed trace report.
 - **Team review:** Candidate gaps have a discussion thread with comments, **Approve** and **Request changes**. Approvals apply to the current wording and clear when the gap is edited. Threads sync with the team workspace.
 - **Version history:** Every edit to a gap or experiment plan (including status changes and imported results) is saved as a version with author and time. Compare any version with the one before it and restore an older one; restoring keeps the newer versions in the history.
-- **Usability:** Dark/light theme, responsive navigation, keyboard search (**⌘/Ctrl + K** or **/**), draggable graph with keyboard rotation (arrow keys while a graph control is focused), reduced-motion support, and validated JSON export/import of locally stored user data.
+- **Usability:** Dark/light theme, responsive navigation, an address for every page (`#library`, `#experiments`, …) so refresh, Back and shared links keep your place, keyboard search (**⌘/Ctrl + K** or **/**), draggable graph with keyboard rotation (arrow keys while a graph control is focused), reduced-motion support, and validated JSON export/import of locally stored user data. An axe-core WCAG 2 A/AA scan of all six pages reports no violations in either theme.
+- **Design:** An academic "Journal" look: Newsreader (SIL Open Font License) for titles, findings and quotations, Geist for the interface, one accent colour per theme, and figures numbered like a paper. Screenshots are in [docs/screenshots/journal-redesign](docs/screenshots/journal-redesign).
 
 All interactive state is stored in browser `localStorage` (per browser/device) first. Team sync, when configured, copies it to a shared team workspace on the server on request. Exported JSON can be re-imported using **Import backup**. Import validates the version and linked records, then asks whether to merge or replace. It includes custom papers, custom candidate gaps, shortlists, and experiment plans.
 
