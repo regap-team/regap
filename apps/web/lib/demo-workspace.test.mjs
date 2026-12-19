@@ -7,12 +7,15 @@ import {
 	experimentCoverage,
 	paperCoverage,
 } from "./coverage.ts";
+import { setupCompleteness } from "./experiment-setup.ts";
 import {
 	currentGapReview,
 	gapReviewLabel,
 	parseWorkspaceExport,
 	summarizeResults,
 } from "./research-data.ts";
+import { epsilonSummary } from "./results-import.ts";
+import { setupLatex, setupMarkdown } from "./setup-export.ts";
 import { buildTraceChains, isFullyTraced } from "./traceability.ts";
 
 // The ready-to-import demo for the final presentation
@@ -122,4 +125,36 @@ test("demo ε = 8/255 headline numbers match the case-study results", () => {
 	assert.match(experiment.baseline, /Clean accuracy 89\.1%/);
 	assert.match(experiment.metric, /accuracy 4\.3%, flip rate 86\.6%/);
 	assert.equal(summarizeResults(experiment.results).samples, 20);
+});
+
+test("every demo experiment has a complete run setup that matches its results", () => {
+	const { experiments } = parseWorkspaceExport(demo);
+	for (const experiment of experiments) {
+		const { setup } = experiment;
+		assert.deepEqual(
+			setupCompleteness(setup).missing.map((field) => field.label),
+			[],
+			experiment.id,
+		);
+		assert.equal(setup.epsilon, epsilonSummary(experiment.results));
+		assert.equal(
+			setup.checkpoint,
+			"fca1b009ed1641cdac11337099ec9ceb66962c7329c1359eace8ea2295237223",
+		);
+		assert.match(setup.code, /^[0-9a-f]{40}$/);
+		assert.equal(
+			setup.command,
+			"python fgsm_gradcam.py all --epochs 10 --per-class 100",
+		);
+		assert.deepEqual(
+			experiment.history.map((version) => version.snapshot.setupRecorded),
+			[undefined, 13],
+		);
+		assert.match(setupMarkdown(setup), /13 of 13 required items recorded\./);
+		assert.match(setupLatex(experiment, setup), /\\toprule/);
+	}
+	assert.deepEqual(
+		experiments.map((experiment) => experiment.setup.epsilon),
+		["1/255", "2/255", "4/255", "8/255"],
+	);
 });

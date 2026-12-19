@@ -18,17 +18,31 @@
 // the edit that narrowed the question to 32×32 images (kept in its version
 // history), then a "retain" decision on the narrowed question.
 //
+// Each experiment gets its run setup (Reproducibility card) from the setup
+// block of results/metrics.json, its ε from its own logged results, the
+// commit that added metrics.json together with the script that wrote it, and
+// the command in README.md's "Reproduce" section (10 epochs and 100 images per
+// class, as training_log.json and metrics.json record).
+//
 // Usage: node --experimental-strip-types experiments/fgsm-gradcam/build-demo-workspace.mjs
 // Input:  results/regap/regap-workspace-fgsm-gradcam.json (from fgsm_gradcam.py)
+//         results/metrics.json, and the git history (not a shallow clone)
 // Output: results/regap/regap-demo-workspace.json
+import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 
+import {
+	setupCompleteness,
+	setupFromMetrics,
+} from "../../apps/web/lib/experiment-setup.ts";
 import {
 	currentGapReview,
 	parseWorkspaceExport,
 } from "../../apps/web/lib/research-data.ts";
+import { epsilonSummary } from "../../apps/web/lib/results-import.ts";
 import {
 	diffGapSnapshots,
+	experimentSnapshot,
 	gapSnapshot,
 } from "../../apps/web/lib/version-history.ts";
 
@@ -261,11 +275,71 @@ const gap = {
 	],
 };
 
+// ---- Run setups for the four experiments (Reproducibility card)
+const setupAt = "2026-12-19T10:30:00.000Z";
+const metrics = JSON.parse(
+	readFileSync(new URL("./results/metrics.json", import.meta.url), "utf8"),
+);
+const metricsCommit = execFileSync(
+	"git",
+	["log", "--diff-filter=A", "--format=%H", "-1", "--", "results/metrics.json"],
+	{ cwd: new URL(".", import.meta.url), encoding: "utf8" },
+).trim();
+if (!/^[0-9a-f]{40}$/.test(metricsCommit))
+	throw new Error(
+		"Could not find the commit that added results/metrics.json. Run this in a full clone.",
+	);
+const runCommand = "python fgsm_gradcam.py all --epochs 10 --per-class 100";
+if (
+	!readFileSync(new URL("./README.md", import.meta.url), "utf8").includes(
+		runCommand,
+	)
+)
+	throw new Error(
+		"README.md no longer documents the command used for these results.",
+	);
+
+const experiments = source.experiments.map((experiment) => {
+	const { setup: fromMetrics } = setupFromMetrics(metrics, {
+		epsilon: epsilonSummary(experiment.results ?? []),
+		now: setupAt,
+	});
+	const setup = {
+		...fromMetrics,
+		code: metricsCommit,
+		command: runCommand,
+		software: `${fromMetrics.software}; other packages pinned in requirements.txt`,
+		source: `${fromMetrics.source}; commit and command from the repository`,
+	};
+	if (setupCompleteness(setup).missing.length > 0)
+		throw new Error(`${experiment.id} is missing run setup items.`);
+	const id = experiment.id.replace(/^experiment-/, "");
+	return {
+		...experiment,
+		setup,
+		history: [
+			{
+				id: `version-${id}-created`,
+				savedAt: experiment.createdAt,
+				summary: "Created from fgsm_gradcam.py results",
+				snapshot: experimentSnapshot(experiment),
+			},
+			{
+				id: `version-${id}-setup`,
+				savedAt: setupAt,
+				summary: "Filled run setup from metrics.json",
+				snapshot: experimentSnapshot({ ...experiment, setup }),
+			},
+		],
+	};
+});
+
 const workspace = {
 	...source,
-	exportedAt: secondReviewAt,
+	exportedAt: setupAt,
 	customPapers: [paper, priorWork],
 	customGaps: [gap],
+	experiments,
 };
 
 // Validate with the app's own import parser before writing.
@@ -276,5 +350,5 @@ if (currentGapReview(parsedGap)?.decision !== "retain")
 const out = new URL("regap-demo-workspace.json", dir);
 writeFileSync(out, `${JSON.stringify(workspace, null, 1)}\n`);
 console.log(
-	`Wrote ${out.pathname}: ${parsed.customPapers.length} papers, ${passages.length + priorWorkPassages.length} passages, ${parsed.customGaps.length} gap (${gap.reviews.length} reviews), ${parsed.experiments.length} experiments`,
+	`Wrote ${out.pathname}: ${parsed.customPapers.length} papers, ${passages.length + priorWorkPassages.length} passages, ${parsed.customGaps.length} gap (${gap.reviews.length} reviews), ${parsed.experiments.length} experiments with run setups (code ${metricsCommit.slice(0, 7)})`,
 );

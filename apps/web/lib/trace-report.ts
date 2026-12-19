@@ -1,5 +1,10 @@
 import { citationKey, formatReference } from "./citations.ts";
 import {
+	inlineLabel,
+	SETUP_FIELDS,
+	setupCompleteness,
+} from "./experiment-setup.ts";
+import {
 	currentGapReview,
 	gapReviewLabel,
 	predictionFlipped,
@@ -54,6 +59,9 @@ table { width: 100%; border-collapse: collapse; margin: 8px 0 4px; font-size: 11
 th, td { padding: 6px 8px 6px 0; border-bottom: 1px solid #ecedf4; text-align: left; vertical-align: top; }
 th { font-size: 9.5px; letter-spacing: 0.8px; text-transform: uppercase; color: #56617c; }
 td.num { font-variant-numeric: tabular-nums; }
+table.setup th { width: 28%; font-weight: 600; color: #56617c; }
+td.mono { font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; font-size: 10px; overflow-wrap: anywhere; }
+h4 { margin: 14px 0 2px; font: 600 12px "Inter", "Helvetica Neue", Arial, sans-serif; }
 ol.refs { padding-left: 22px; }
 ol.refs li { margin-bottom: 6px; }
 .missing { color: #b42318; font-family: "Inter", Arial, sans-serif; font-size: 11px; }
@@ -73,6 +81,22 @@ ol.refs li { margin-bottom: 6px; }
  * question → quoted evidence (with pages and check status) → experiments and
  * logged results, followed by a numbered reference list.
  */
+/** The recorded run setup of one experiment, for the printed report. */
+function setupTable(setup: TraceChain["experiments"][number]["setup"]) {
+	if (!setup) return "";
+	const score = setupCompleteness(setup);
+	const rows = SETUP_FIELDS.filter((field) => setup[field.id])
+		.map(
+			(field) =>
+				`<tr><th>${escapeHtml(field.label)}</th><td${field.mono ? ' class="mono"' : ""}>${escapeHtml(setup[field.id] ?? "")}</td></tr>`,
+		)
+		.join("");
+	const missing = score.missing.length
+		? `; missing: ${escapeHtml(score.missing.map((field) => inlineLabel(field.label)).join(", "))}`
+		: "";
+	return `<h4>Reproducibility</h4><p class="meta">${score.recorded} of ${score.required} required items recorded${missing}${setup.source ? ` · Source: ${escapeHtml(setup.source)}` : ""}</p><table class="setup"><tbody>${rows}</tbody></table>`;
+}
+
 export function buildTraceReportHtml(
 	chains: TraceChain[],
 	options: { generatedAt: Date; title?: string },
@@ -138,7 +162,7 @@ export function buildTraceReportHtml(
 							results.length
 								? `<dt>Logged results</dt><dd>${summary.samples} samples · prediction changed ${percent(summary.flipRate)} · mean confidence shift ${(summary.meanConfidenceShift * 100).toFixed(1)} pts${summary.meanSimilarity !== null ? ` · mean ${escapeHtml(summary.similarityMetric ?? "")} ${summary.meanSimilarity.toFixed(3)}` : ""}</dd>`
 								: ""
-						}</dl>${table}`;
+						}</dl>${table}${setupTable(experiment.setup)}`;
 					})
 					.join("")
 			: `<p class="missing">No experiment planned yet.</p>`;

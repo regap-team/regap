@@ -1,4 +1,5 @@
 import { isEvidenceCheckList } from "./evidence-check.ts";
+import { type ExperimentSetup, isExperimentSetup } from "./experiment-setup.ts";
 import type { Evidence, Gap, GapReview, Paper } from "./research-models";
 import {
 	type ExperimentVersion,
@@ -23,6 +24,8 @@ export type Experiment = {
 	results?: ExperimentResult[];
 	/** Saved versions of the plan, oldest first (see lib/version-history). */
 	history?: ExperimentVersion[];
+	/** How the run was produced, for reproducing it (see lib/experiment-setup). */
+	setup?: ExperimentSetup;
 };
 
 /** What the model produced for one input condition (clean or perturbed). */
@@ -417,7 +420,8 @@ export function isExperiment(value: unknown): value is Experiment {
 				value.results.length <= MAX_RESULTS_PER_EXPERIMENT &&
 				value.results.every(isExperimentResult) &&
 				hasUniqueIds(value.results))) &&
-		isVersionList(value.history, isExperimentVersion)
+		isVersionList(value.history, isExperimentVersion) &&
+		(value.setup === undefined || isExperimentSetup(value.setup))
 	);
 }
 
