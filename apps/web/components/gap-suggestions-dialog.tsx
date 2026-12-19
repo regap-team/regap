@@ -42,13 +42,7 @@ export function GapSuggestionsDialog({
 			.then((response) => (response.ok ? response.json() : null))
 			.then((body) => {
 				setAiAvailable(Boolean(body?.configured));
-				setAiProvider(
-					body?.provider === "gemini"
-						? "Google Gemini"
-						: body?.provider === "anthropic"
-							? "Claude"
-							: null,
-				);
+				setAiProvider(body?.provider === "gemini" ? "Google Gemini" : null);
 			})
 			.catch(() => setAiAvailable(false));
 	}, []);

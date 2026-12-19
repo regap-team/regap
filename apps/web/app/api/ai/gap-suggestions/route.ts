@@ -1,6 +1,3 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import { z } from "zod";
 import {
 	groundSuggestions,
 	isQuoteInput,
@@ -11,18 +8,6 @@ import {
 import { GeminiError, geminiModel, suggestWithGemini } from "@/lib/gemini";
 
 export const maxDuration = 120;
-
-const SuggestionSchema = z.object({
-	suggestions: z.array(
-		z.object({
-			title: z.string(),
-			question: z.string(),
-			rationale: z.string(),
-			nextStep: z.string(),
-			evidenceIds: z.array(z.string()),
-		}),
-	),
-});
 
 const SYSTEM = `You help a researcher find candidate research gaps in passages they quoted from papers they read.
 
@@ -59,13 +44,11 @@ function error(message: string, status: number) {
 	return Response.json({ error: message }, { status });
 }
 
-type Provider = "gemini" | "anthropic";
+type Provider = "gemini";
 
-/** Gemini first (has a free tier), then Anthropic, else none (keyword mode). */
+/** Google Gemini when a key is set (it has a free tier), else none (keyword mode). */
 function provider(): Provider | null {
-	if (process.env.GEMINI_API_KEY?.trim()) return "gemini";
-	if (process.env.ANTHROPIC_API_KEY?.trim()) return "anthropic";
-	return null;
+	return process.env.GEMINI_API_KEY?.trim() ? "gemini" : null;
 }
 
 /** Whether AI suggestions are available on this deployment, and from whom. */
@@ -109,72 +92,29 @@ export async function POST(request: Request) {
 
 	const prompt = `Saved passages:\n${JSON.stringify(quotes, null, 1)}`;
 
-	if (active === "gemini") {
-		try {
-			const result = await suggestWithGemini({
-				apiKey: process.env.GEMINI_API_KEY?.trim() ?? "",
-				model: geminiModel(process.env),
-				system: `${SYSTEM}\n\nReply with JSON only, in the form {"suggestions": [...]}.`,
-				prompt,
-				signal: AbortSignal.timeout(110_000),
-			});
-			return Response.json({
-				suggestions: groundSuggestions(result.suggestions, quotes),
-				model: result.model,
-			});
-		} catch (failure) {
-			if (failure instanceof GeminiError) {
-				const status = {
-					auth: 503,
-					rate: 429,
-					blocked: 422,
-					unreadable: 502,
-					unavailable: 502,
-				}[failure.kind];
-				return error(failure.message, status);
-			}
-			return error("AI suggestions failed. Please try again.", 502);
-		}
-	}
-
-	const client = new Anthropic();
 	try {
-		const response = await client.beta.messages.parse({
-			model: process.env.REGAP_AI_MODEL?.trim() || "claude-opus-5-5",
-			max_tokens: 16000,
-			betas: ["server-side-fallback-2026-07-01"],
-			fallbacks: "default",
-			output_config: {
-				effort: "medium",
-				format: zodOutputFormat(SuggestionSchema),
-			},
-			system: SYSTEM,
-			messages: [
-				{
-					role: "user",
-					content: prompt,
-				},
-			],
+		const result = await suggestWithGemini({
+			apiKey: process.env.GEMINI_API_KEY?.trim() ?? "",
+			model: geminiModel(process.env),
+			system: `${SYSTEM}\n\nReply with JSON only, in the form {"suggestions": [...]}.`,
+			prompt,
+			signal: AbortSignal.timeout(110_000),
 		});
-		if (response.stop_reason === "refusal")
-			return error(
-				"The AI model declined to suggest gaps for these passages.",
-				422,
-			);
-		const parsed = response.parsed_output;
-		if (!parsed)
-			return error("The AI response could not be read. Please try again.", 502);
 		return Response.json({
-			suggestions: groundSuggestions(parsed.suggestions, quotes),
-			model: response.model,
+			suggestions: groundSuggestions(result.suggestions, quotes),
+			model: result.model,
 		});
 	} catch (failure) {
-		if (failure instanceof Anthropic.AuthenticationError)
-			return error("The AI key on this site is not valid.", 503);
-		if (failure instanceof Anthropic.RateLimitError)
-			return error("The AI service is busy. Try again shortly.", 429);
-		if (failure instanceof Anthropic.APIError)
-			return error("The AI service is unavailable right now.", 502);
+		if (failure instanceof GeminiError) {
+			const status = {
+				auth: 503,
+				rate: 429,
+				blocked: 422,
+				unreadable: 502,
+				unavailable: 502,
+			}[failure.kind];
+			return error(failure.message, status);
+		}
 		return error("AI suggestions failed. Please try again.", 502);
 	}
 }

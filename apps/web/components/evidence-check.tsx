@@ -16,7 +16,7 @@ import {
 } from "@/lib/evidence-check";
 import type { Gap, Paper } from "@/lib/research-models";
 
-type Provider = "gemini" | "anthropic" | null;
+type Provider = "gemini" | null;
 
 /**
  * The gap inspector's evidence list with an "AI evidence check" header.
@@ -44,11 +44,7 @@ export function EvidenceCheckPanel({
 			.then((response) => (response.ok ? response.json() : null))
 			.then((body) => {
 				if (live)
-					setProvider(
-						body?.provider === "gemini" || body?.provider === "anthropic"
-							? body.provider
-							: null,
-					);
+					setProvider(body?.provider === "gemini" ? body.provider : null);
 			})
 			.catch(() => live && setProvider(null));
 		return () => {
@@ -74,12 +70,7 @@ export function EvidenceCheckPanel({
 		linked.map((item) => item.evidence),
 	);
 	const checked = linked.length - counts.unchecked;
-	const providerName =
-		provider === "gemini"
-			? "Google Gemini"
-			: provider === "anthropic"
-				? "Claude"
-				: null;
+	const providerName = provider === "gemini" ? "Google Gemini" : null;
 
 	function store(checks: EvidenceCheck[]) {
 		if (onSave) onSave(checks);
