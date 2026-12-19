@@ -147,6 +147,30 @@ async function run() {
 		.getByRole("button", { name: "Save evidence", exact: true })
 		.click();
 
+	// Related papers: Crossref can count citing papers but cannot list them, so
+	// the dialog says so instead of opening an empty tab.
+	await page.route("**/api/papers/related?*", (route) =>
+		route.fulfill({
+			json: {
+				provider: "Crossref",
+				references: [],
+				citedBy: [],
+				similar: [],
+				referenceCount: 0,
+				citedByCount: 13,
+			},
+		}),
+	);
+	await page.getByRole("button", { name: "Find related papers" }).click();
+	const relatedDialog = page.getByRole("dialog", { name: "Related papers" });
+	await relatedDialog
+		.getByText("Crossref knows of 13 citing papers, but returned no list.")
+		.waitFor();
+	assert.equal(await relatedDialog.getByRole("tab").count(), 0);
+	await relatedDialog
+		.getByRole("button", { name: "Done", exact: true })
+		.click();
+
 	// Stub the provider boundary so CI does not depend on external rate limits.
 	await page.route("**/api/papers?*", (route) =>
 		route.fulfill({

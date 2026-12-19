@@ -267,6 +267,47 @@ export function uniquePapers(
 	return papers;
 }
 
+function comparableTitle(value: string): string {
+	return value
+		.normalize("NFKD")
+		.replace(/[\u0300-\u036f]/g, "")
+		.toLowerCase()
+		.replace(/[^\p{L}\p{N}]+/gu, " ")
+		.trim();
+}
+
+function titleMatch(title: string, query: string): number {
+	const paper = comparableTitle(title);
+	if (!paper || !query) return 0;
+	if (paper === query) return 3;
+	const words = query.split(" ").length;
+	// A pasted title without its subtitle, or with extra words around it.
+	if (
+		words >= 3 &&
+		(paper.startsWith(`${query} `) || query.startsWith(`${paper} `))
+	)
+		return 2;
+	if (words >= 4 && ` ${paper} `.includes(` ${query} `)) return 1;
+	return 0;
+}
+
+/**
+ * Put papers whose title matches the query first, keeping the provider's order
+ * otherwise. Crossref's relevance ranking can bury an exact title below
+ * papers that merely share its words.
+ */
+export function rankByTitleMatch(papers: Paper[], query: string): Paper[] {
+	const target = comparableTitle(query);
+	return papers
+		.map((paper, index) => ({
+			paper,
+			index,
+			score: titleMatch(paper.title, target),
+		}))
+		.sort((a, b) => b.score - a.score || a.index - b.index)
+		.map((item) => item.paper);
+}
+
 export async function searchScholarlyPapers(
 	query: string,
 	fetcher: typeof fetch = fetch,
@@ -293,7 +334,10 @@ export async function searchScholarlyPapers(
 		const data = await providerJson(url, "OpenAlex", fetcher, timeoutMs);
 		if (!Array.isArray(data.results))
 			throw new Error("OpenAlex returned an unexpected response.");
-		return uniquePapers(data.results, normalizeOpenAlexWork);
+		return rankByTitleMatch(
+			uniquePapers(data.results, normalizeOpenAlexWork),
+			clean,
+		);
 	} catch (failure) {
 		primaryFailure = failure;
 	}
@@ -317,7 +361,10 @@ export async function searchScholarlyPapers(
 		const message = record(data.message);
 		if (!Array.isArray(message.items))
 			throw new Error("Crossref returned an unexpected response.");
-		return uniquePapers(message.items, normalizeCrossrefWork);
+		return rankByTitleMatch(
+			uniquePapers(message.items, normalizeCrossrefWork),
+			clean,
+		);
 	} catch (failure) {
 		const reason = (value: unknown) =>
 			value instanceof Error &&
