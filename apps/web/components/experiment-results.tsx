@@ -132,19 +132,47 @@ function ConditionFigure({
 					{correct ? "Correct" : "Misclassified"}
 				</span>
 			</div>
-			<div className="result-heatmap">
-				{outcome.heatmap ? (
-					<CrispImage
-						src={outcome.heatmap}
-						alt={`Grad-CAM heatmap for ${sampleId}, ${label.toLowerCase()} input, true class ${trueLabel}, predicted ${outcome.predictedLabel}`}
-					/>
-				) : (
-					<span className="result-heatmap-empty">
-						<ImageOff size={22} aria-hidden="true" />
-						No heatmap attached
+			{outcome.image ? (
+				// The input itself beside its heatmap: the reader sees that the
+				// perturbation is invisible while the explanation barely moves.
+				<div className="result-heatmap result-heatmap--pair">
+					<span className="result-tile">
+						<CrispImage
+							src={outcome.image}
+							alt={`${label} input ${sampleId}, true class ${trueLabel}, as the model sees it`}
+						/>
+						<span className="result-tile-label">Input</span>
 					</span>
-				)}
-			</div>
+					<span className="result-tile">
+						{outcome.heatmap ? (
+							<CrispImage
+								src={outcome.heatmap}
+								alt={`Grad-CAM heatmap for ${sampleId}, ${label.toLowerCase()} input, true class ${trueLabel}, predicted ${outcome.predictedLabel}`}
+							/>
+						) : (
+							<span className="result-heatmap-empty">
+								<ImageOff size={22} aria-hidden="true" />
+								No heatmap
+							</span>
+						)}
+						<span className="result-tile-label">Grad-CAM</span>
+					</span>
+				</div>
+			) : (
+				<div className="result-heatmap">
+					{outcome.heatmap ? (
+						<CrispImage
+							src={outcome.heatmap}
+							alt={`Grad-CAM heatmap for ${sampleId}, ${label.toLowerCase()} input, true class ${trueLabel}, predicted ${outcome.predictedLabel}`}
+						/>
+					) : (
+						<span className="result-heatmap-empty">
+							<ImageOff size={22} aria-hidden="true" />
+							No heatmap attached
+						</span>
+					)}
+				</div>
+			)}
 			<figcaption>
 				<span className="result-figure-caption">{caption}</span>
 				<span className="result-class-labels">
@@ -466,7 +494,9 @@ export function ExperimentResults({
 						</span>
 					</div>
 
-					<div className="result-stage">
+					<div
+						className={`result-stage ${selected.original.image || selected.perturbed.image ? "result-stage--with-images" : ""}`}
+					>
 						<div className="result-compare">
 							<ConditionFigure
 								variant="original"

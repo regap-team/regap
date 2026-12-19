@@ -381,6 +381,41 @@
 	image-rendering: pixelated;
 }
 
+/* A result that carries the input itself shows it beside its heatmap. */
+.result-heatmap--pair {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 6px;
+	aspect-ratio: auto;
+	overflow: visible;
+	border: 0;
+	background: none;
+}
+
+.result-tile {
+	position: relative;
+	display: grid;
+	place-items: center;
+	width: 100%;
+	aspect-ratio: 1;
+	overflow: hidden;
+	border: 1px solid var(--rg-border-soft);
+	border-radius: 6px;
+	background: var(--rg-surface-raised);
+}
+
+.result-tile-label {
+	position: absolute;
+	left: 6px;
+	bottom: 6px;
+	padding: 1px 6px;
+	border-radius: 4px;
+	background: rgb(15 17 21 / 72%);
+	color: #fff;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+}
+
 .result-heatmap-empty {
 	display: grid;
 	justify-items: center;
@@ -574,6 +609,23 @@
 	border-radius: 6px;
 	object-fit: cover;
 	image-rendering: pixelated;
+}
+
+/* Two tiles a side need wider figures than one heatmap does. */
+@media (min-width: 981px) {
+	.result-stage--with-images {
+		grid-template-columns: minmax(0, 760px) minmax(220px, 1fr);
+	}
+
+	.result-stage--with-images .result-compare {
+		grid-template-columns: repeat(2, minmax(0, 370px));
+	}
+}
+
+@media (max-width: 560px) {
+	.result-stage--with-images .result-compare {
+		grid-template-columns: minmax(0, 1fr);
+	}
 }
 
 @media (max-width: 980px) {

@@ -35,6 +35,8 @@ export type ConditionOutcome = {
 	confidence: number;
 	/** Grad-CAM overlay as a downscaled PNG/JPEG/WebP data URL. */
 	heatmap?: string;
+	/** The input image itself (clean or perturbed), as a small data URL. */
+	image?: string;
 };
 
 export type ExperimentResult = {
@@ -278,7 +280,8 @@ export function isConditionOutcome(value: unknown): value is ConditionOutcome {
 	return (
 		hasText(value.predictedLabel, 120) &&
 		isUnitInterval(value.confidence) &&
-		(value.heatmap === undefined || isHeatmapDataUrl(value.heatmap))
+		(value.heatmap === undefined || isHeatmapDataUrl(value.heatmap)) &&
+		(value.image === undefined || isHeatmapDataUrl(value.image))
 	);
 }
 
