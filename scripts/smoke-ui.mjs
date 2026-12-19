@@ -251,6 +251,40 @@ async function run() {
 		.getByText("Retained for investigation", { exact: true })
 		.first()
 		.waitFor();
+
+	// The paper kit turns the gap into a LaTeX project: a stored zip, so the
+	// quote and the \cite appear verbatim in its bytes. "Open in Overleaf"
+	// posts the same zip as a data URL (intercepted here, nothing is sent).
+	const kit = page.getByRole("region", { name: "Paper kit (LaTeX)" });
+	await kit.getByText("1 paper · 1 quote · 0 experiments").waitFor();
+	const kitDownload = page.waitForEvent("download");
+	await kit.getByRole("button", { name: "Download .zip" }).click();
+	const kitFile = await (await kitDownload).path();
+	const kitBytes = await readFile(kitFile);
+	assert.equal(kitBytes.subarray(0, 4).toString("hex"), "504b0304");
+	const kitText = kitBytes.toString("utf8");
+	assert.match(kitText, /\\input\{sections\/related-work\}/);
+	assert.match(
+		kitText,
+		/``Browser-test fixture passage, not scientific evidence\.''~\\cite\{test\d{4}smoketested\}/,
+	);
+	assert.match(kitText, /@article\{test\d{4}smoketested,/);
+	let overleafPost = "";
+	await context.route("https://www.overleaf.com/docs", async (route) => {
+		overleafPost = route.request().postData() ?? "";
+		await route.fulfill({ contentType: "text/html", body: "<p>stub</p>" });
+	});
+	const overleafTab = context.waitForEvent("page");
+	await kit.getByRole("button", { name: "Open in Overleaf" }).click();
+	await (await overleafTab).close();
+	const overleafFields = new URLSearchParams(overleafPost);
+	assert.equal(overleafFields.get("engine"), "pdflatex");
+	assert.equal(overleafFields.get("main_document"), "main.tex");
+	assert.match(
+		overleafFields.get("snip_uri") ?? "",
+		/^data:application\/zip;base64,UEsDB/,
+	);
+	await context.unroute("https://www.overleaf.com/docs");
 	await page.getByRole("button", { name: "Close source inspector" }).click();
 	await page
 		.getByRole("button", { name: "Shortlist", exact: true })
