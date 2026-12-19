@@ -787,11 +787,13 @@ def export_regap(clean, keep, x, y, idx, metrics, out_dir: Path, args) -> None:
                 "original": {
                     "predictedLabel": CLASSES[clean.preds[i]],
                     "confidence": round(float(clean.conf[i]), 4),
+                    "image": to_data_url(x[i].transpose(1, 2, 0), args.heatmap_px),
                     "heatmap": to_data_url(overlay(x[i], clean.cams[i]), args.heatmap_px),
                 },
                 "perturbed": {
                     "predictedLabel": CLASSES[cond.preds[i]],
                     "confidence": round(float(cond.conf[i]), 4),
+                    "image": to_data_url(xp.transpose(1, 2, 0), args.heatmap_px),
                     "heatmap": to_data_url(overlay(xp, cond.cams[i]), args.heatmap_px),
                 },
                 "similarity": {"metric": "SSIM", "value": round(float(per["ssim"][i]), 4)},

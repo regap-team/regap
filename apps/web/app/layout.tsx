@@ -11,6 +11,8 @@ import "./pdf-reader.css";
 import "./collaboration.css";
 import "./coverage.css";
 import "./reproducibility.css";
+import "./overview.css";
+import "./journal.css";
 
 const geistSans = localFont({
 	src: "./fonts/GeistVF.woff",
@@ -20,6 +22,19 @@ const geistSans = localFont({
 const geistMono = localFont({
 	src: "./fonts/GeistMonoVF.woff",
 	variable: "--font-geist-mono",
+	display: "swap",
+});
+// Newsreader (SIL Open Font License) for headings, titles and quotations.
+const newsreader = localFont({
+	src: [
+		{ path: "./fonts/NewsreaderVF.woff2", style: "normal", weight: "200 800" },
+		{
+			path: "./fonts/NewsreaderItalicVF.woff2",
+			style: "italic",
+			weight: "200 800",
+		},
+	],
+	variable: "--font-newsreader",
 	display: "swap",
 });
 
@@ -42,11 +57,21 @@ function siteUrl(): URL | undefined {
 	}
 }
 
+const description =
+	"A research workspace for tracing literature, identifying evidence-linked gaps, and planning reproducible experiments.";
+
+// The preview image is app/opengraph-image.png; X falls back to it as well.
 export const metadata: Metadata = {
 	metadataBase: siteUrl(),
-	title: "Re:Gap | Research Atlas",
-	description:
-		"A research workspace for tracing literature, identifying evidence-linked gaps, and planning reproducible experiments.",
+	title: "Re:Gap · Evidence-linked research gaps",
+	description,
+	openGraph: {
+		type: "website",
+		siteName: "Re:Gap",
+		title: "Re:Gap · Evidence-linked research gaps",
+		description,
+	},
+	twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({
@@ -56,7 +81,9 @@ export default function RootLayout({
 }>) {
 	return (
 		<html lang="en">
-			<body className={`${geistSans.variable} ${geistMono.variable}`}>
+			<body
+				className={`${geistSans.variable} ${geistMono.variable} ${newsreader.variable}`}
+			>
 				{children}
 			</body>
 		</html>

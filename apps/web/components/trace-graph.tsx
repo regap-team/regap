@@ -171,7 +171,7 @@ function buildGraph(chains: TraceChain[]) {
 	chains.forEach((chain, index) => {
 		const gap = node("gap", chain.gap.id, index, () => ({
 			label: gapReviewLabel(chain.gap),
-			lines: wrap(chain.gap.title, 30, 3),
+			lines: wrap(chain.gap.title, 26, 3),
 		}));
 		const papersWithEvidence = new Set<string>();
 		for (const { evidence, paper } of chain.evidence) {
@@ -212,29 +212,97 @@ function buildGraph(chains: TraceChain[]) {
 		}
 	});
 
-	// Stack each column, then centre the columns on the tallest one.
-	const heights = columns.map((column) =>
-		column.reduce((sum, item) => sum + item.h + GAP_Y, -GAP_Y),
-	);
-	const tallest = Math.max(0, ...heights);
-	columns.forEach((column, index) => {
-		let y = (tallest - Math.max(0, heights[index] ?? 0)) / 2;
-		for (const item of column) {
-			item.y = y;
-			y += item.h + GAP_Y;
-		}
-	});
+	layOut(columns, [...edges.values()], nodes);
+	const all = [...nodes.values()];
+	const top = Math.min(0, ...all.map((item) => item.y));
+	for (const item of all) item.y -= top;
+	const height = Math.max(0, ...all.map((item) => item.y + item.h));
 	return {
-		nodes: [...nodes.values()],
+		nodes: all,
 		edges: [...edges.values()],
 		width: 3 * COL + NODE_W,
-		height: Math.max(tallest, 120),
+		height: Math.max(height, 120),
 		nodeByKey: nodes,
 	};
 }
 
+/**
+ * Stack the evidence column, then place every other node level with what it
+ * connects to: a paper beside its quoted passages, a gap beside the passages
+ * that motivate it, and a gap's experiments centred on the gap. Fewer edges
+ * cross, and each paper sits next to its own quotes.
+ */
+function layOut(
+	columns: GraphNode[][],
+	edges: GraphEdge[],
+	nodes: Map<string, GraphNode>,
+) {
+	const centre = (item: GraphNode) => item.y + item.h / 2;
+	const linked = (key: string, kind: NodeKind) =>
+		edges
+			.flatMap((edgeItem) =>
+				edgeItem.from === key
+					? [edgeItem.to]
+					: edgeItem.to === key
+						? [edgeItem.from]
+						: [],
+			)
+			.map((other) => nodes.get(other))
+			.filter((other): other is GraphNode => other?.kind === kind);
+	const mean = (items: GraphNode[]) =>
+		items.length
+			? items.reduce((sum, item) => sum + centre(item), 0) / items.length
+			: undefined;
+	/** Place a column top to bottom, each node as near its target as it fits. */
+	function place(
+		column: GraphNode[],
+		target: (item: GraphNode) => number | undefined,
+	) {
+		const order = column
+			.map((item, index) => ({ item, index, want: target(item) }))
+			.sort(
+				(a, b) =>
+					(a.want ?? Number.POSITIVE_INFINITY) -
+						(b.want ?? Number.POSITIVE_INFINITY) || a.index - b.index,
+			);
+		let bottom: number | null = null;
+		for (const { item, want } of order) {
+			const free = bottom === null ? null : bottom + GAP_Y;
+			const wanted = want === undefined ? null : want - item.h / 2;
+			item.y =
+				wanted === null
+					? (free ?? 0)
+					: free === null
+						? wanted
+						: Math.max(wanted, free);
+			bottom = item.y + item.h;
+		}
+	}
+
+	const [papers = [], evidence = [], gaps = [], experiments = []] = columns;
+	place(evidence, () => undefined);
+	place(gaps, (gap) => mean(linked(gap.key, "evidence")));
+	place(
+		papers,
+		(paper) =>
+			mean(linked(paper.key, "evidence")) ?? mean(linked(paper.key, "gap")),
+	);
+	const step = HEIGHT.experiment + GAP_Y;
+	place(experiments, (experiment) => {
+		const [gap] = linked(experiment.key, "gap");
+		if (!gap) return undefined;
+		const siblings = linked(gap.key, "experiment");
+		const index = siblings.indexOf(experiment);
+		return centre(gap) + (index - (siblings.length - 1) / 2) * step;
+	});
+}
+
 type View = { x: number; y: number; k: number };
 const MIN_K = 0.25;
+/** Below this scale node text is too small to read. */
+const READABLE_K = 0.85;
+/** Height of the column header band along the top of the canvas. */
+const HEAD = 36;
 const MAX_K = 2.5;
 const PAD = 48;
 const clampK = (k: number) => Math.min(MAX_K, Math.max(MIN_K, k));
@@ -267,33 +335,48 @@ export function TraceGraph({
 		nodeKey?: string | null;
 	} | null>(null);
 
+	/** The whole map, however small that makes it. */
 	const fitView = useCallback((): View | null => {
 		if (!size.w || !size.h) return null;
 		const k = clampK(
 			Math.min(
 				(size.w - PAD * 2) / graph.width,
-				(size.h - PAD * 2 - 24) / graph.height,
+				(size.h - PAD * 2 - HEAD) / graph.height,
 				1.15,
 			),
 		);
-		// On a phone the whole map is too small to read: zoom to the
-		// evidence → gap columns and let the reader pan.
-		if (k < 0.5) {
-			const kk = Math.min(0.62, (size.h - PAD * 2) / graph.height);
-			const k2 = clampK(Math.max(kk, 0.45));
-			const focusX = COL * 1.5 + NODE_W / 2;
-			return {
-				k: k2,
-				x: size.w / 2 - focusX * k2,
-				y: (size.h - graph.height * k2) / 2 + 12,
-			};
-		}
 		return {
 			k,
 			x: (size.w - graph.width * k) / 2,
-			y: (size.h - graph.height * k) / 2 + 12,
+			y: HEAD + (size.h - HEAD - graph.height * k) / 2,
 		};
 	}, [size, graph]);
+
+	/**
+	 * The first view. A map too big to read whole opens at a readable scale,
+	 * centred on the first gap, and the reader pans or presses Fit for the rest.
+	 */
+	const startView = useCallback((): View | null => {
+		const whole = fitView();
+		if (!whole || whole.k >= READABLE_K) return whole;
+		const phone = size.w < 640;
+		const k = phone ? 0.72 : clampK(Math.min(1, Math.max(READABLE_K, whole.k)));
+		// On a phone, frame the evidence and gap columns; on a wider screen,
+		// centre the map.
+		const x = phone
+			? size.w / 2 - (COL * 1.5 + NODE_W / 2) * k
+			: (size.w - graph.width * k) / 2;
+		const gap = graph.nodes.find((item) => item.kind === "gap");
+		const focusY = gap ? gap.y + gap.h / 2 : graph.height / 2;
+		const y = Math.min(
+			HEAD + 20,
+			Math.max(
+				size.h - 20 - graph.height * k,
+				HEAD + (size.h - HEAD) / 2 - focusY * k,
+			),
+		);
+		return { k, x, y };
+	}, [fitView, size, graph]);
 
 	useEffect(() => {
 		const element = wrapRef.current;
@@ -309,10 +392,10 @@ export function TraceGraph({
 		return () => observer.disconnect();
 	}, []);
 
-	// Re-fit when the data or the box size changes.
+	// Reset the view when the data or the box size changes.
 	useEffect(() => {
-		setView(fitView());
-	}, [fitView]);
+		setView(startView());
+	}, [startView]);
 
 	// Drop a selection that is no longer in the graph.
 	useEffect(() => {
@@ -536,16 +619,6 @@ export function TraceGraph({
 					<rect width="100%" height="100%" fill="url(#trace-graph-dots)" />
 					{view && (
 						<g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
-							{COLUMN_TITLES.map((title, index) => (
-								<text
-									key={title}
-									x={index * COL + 2}
-									y={-22}
-									className={`trace-graph-coltitle trace-graph-coltitle--${["paper", "evidence", "gap", "experiment"][index]}`}
-								>
-									{`0${index + 1} · ${title.toUpperCase()}`}
-								</text>
-							))}
 							{graph.edges.map((edgeItem) => {
 								const from = graph.nodeByKey.get(edgeItem.from);
 								const to = graph.nodeByKey.get(edgeItem.to);
@@ -628,6 +701,34 @@ export function TraceGraph({
 									</g>
 								);
 							})}
+						</g>
+					)}
+					{/* Column headers stay along the top while the map pans under them. */}
+					{view && (
+						<g className="trace-graph-head">
+							<rect
+								className="trace-graph-head-band"
+								width="100%"
+								height={HEAD}
+							/>
+							<line
+								className="trace-graph-head-rule"
+								x1={0}
+								x2="100%"
+								y1={HEAD - 0.5}
+								y2={HEAD - 0.5}
+							/>
+							{view.k >= 0.36 &&
+								COLUMN_TITLES.map((title, index) => (
+									<text
+										key={title}
+										x={view.x + (index * COL + 2) * view.k}
+										y={HEAD / 2 + 4}
+										className={`trace-graph-coltitle trace-graph-coltitle--${["paper", "evidence", "gap", "experiment"][index]}`}
+									>
+										{title.toUpperCase()}
+									</text>
+								))}
 						</g>
 					)}
 				</svg>

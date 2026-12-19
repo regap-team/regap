@@ -43,17 +43,19 @@ async function run() {
 		}
 	}
 
+	// A fresh workspace opens on the welcome screen with the case study one
+	// click away. The illustrative samples are hidden: no records are shown.
+	await page
+		.getByRole("heading", { name: /Find a research gap you can defend/ })
+		.waitFor();
 	assert.equal(
-		await page
-			.getByRole("heading", { name: /Knowledge constellation/ })
-			.count(),
+		await page.getByRole("button", { name: "Open the case study" }).count(),
 		1,
 	);
-	// A fresh workspace hides the illustrative samples: no records are shown.
-	assert.equal(await page.locator(".atlas-workspace").count(), 1);
 	assert.equal(await page.locator(".graph-node.atlas-node").count(), 0);
-	// Samples can be shown again on demand; the atlas then renders them.
+	// Samples can be shown again on demand; the research map then renders them.
 	await page.getByRole("button", { name: "Show sample data" }).click();
+	assert.equal(await page.locator(".atlas-workspace").count(), 1);
 	assert.equal(
 		(await page.locator(".graph-node.atlas-node").count()) >= 5,
 		true,
@@ -482,6 +484,56 @@ async function run() {
 	});
 	assert.deepEqual(errors, []);
 
+	// The case study opens in one click on a fresh workspace, the overview
+	// leads with its research question and finding, and every page has an
+	// address that survives a reload.
+	const study = await browser.newContext({
+		viewport: { width: 1440, height: 900 },
+	});
+	const studyPage = await study.newPage();
+	studyPage.on("pageerror", (error) => errors.push(error.message));
+	await studyPage.goto(baseURL, { waitUntil: "domcontentloaded" });
+	await studyPage.getByRole("button", { name: "Open the case study" }).click();
+	await studyPage
+		.getByRole("heading", {
+			name: "Do Grad-CAM explanations stay plausible under FGSM attacks on 32×32 images?",
+		})
+		.waitFor();
+	await studyPage.getByRole("heading", { name: "Key finding" }).waitFor();
+	await studyPage.screenshot({
+		path: `${screenshotDir}/07-case-study-overview.png`,
+		fullPage: true,
+		animations: "disabled",
+	});
+	await clickNav(studyPage, "Experiments");
+	assert.equal(new URL(studyPage.url()).hash, "#experiments");
+	await studyPage.reload();
+	await studyPage
+		.getByRole("heading", { name: "Experiments", level: 1 })
+		.waitFor();
+	// Results that carry the input itself show it beside its heatmap.
+	await studyPage.locator(".result-tile img").first().waitFor();
+	assert.equal(
+		await studyPage
+			.locator(".result-stage")
+			.first()
+			.getByText("Input", { exact: true })
+			.count(),
+		2,
+	);
+	await studyPage.goBack();
+	await studyPage.getByRole("heading", { name: "Key finding" }).waitFor();
+	await clickNav(studyPage, "Traceability");
+	await studyPage
+		.getByRole("group", { name: /Map of papers, evidence, gaps/ })
+		.waitFor();
+	await studyPage.screenshot({
+		path: `${screenshotDir}/08-case-study-trace.png`,
+		animations: "disabled",
+	});
+	await study.close();
+	assert.deepEqual(errors, []);
+
 	const mobile = await browser.newContext({
 		viewport: { width: 390, height: 844 },
 	});
@@ -532,7 +584,7 @@ async function run() {
 	await mobile.close();
 	await context.close();
 	console.log(
-		"Re:Gap browser smoke test passed (desktop, mobile, records, gaps, experiments, coverage, persistence).",
+		"Re:Gap browser smoke test passed (desktop, mobile, records, gaps, experiments, coverage, persistence, case study).",
 	);
 }
 

@@ -47,6 +47,11 @@ import {
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { AddGapDialog } from "@/components/add-gap-dialog";
 import { AtlasOverview } from "@/components/atlas-overview";
+import {
+	CaseStudyOverview,
+	NextStepPanel,
+	WelcomePanel,
+} from "@/components/case-study-overview";
 import { CoverageMatrixView } from "@/components/coverage-matrix";
 import { EvidenceCheckPanel } from "@/components/evidence-check";
 import { EvidencePanel } from "@/components/evidence-panel";
@@ -84,6 +89,7 @@ import {
 import { VersionHistory } from "@/components/version-history";
 import { useModalFocus } from "@/hooks/use-modal-focus";
 import { usePersistentState } from "@/hooks/use-persistent-state";
+import { CASE_STUDY_URL, pickFocusGap } from "@/lib/case-study";
 import { papersToBibtex } from "@/lib/citations";
 import type { GapDraft } from "@/lib/coverage";
 import { demoGaps, demoPapers, type Gap, type Paper } from "@/lib/demo-data";
@@ -140,6 +146,7 @@ import {
 	withExperimentVersion,
 	withGapVersion,
 } from "@/lib/version-history";
+import { hashForView, type View, viewFromHash } from "@/lib/views";
 import {
 	describeMerge,
 	mergeWorkspaces,
@@ -151,13 +158,6 @@ function isDisplayName(value: unknown): value is string {
 	return typeof value === "string" && value.length <= 80;
 }
 
-type View =
-	| "overview"
-	| "library"
-	| "coverage"
-	| "gaps"
-	| "experiments"
-	| "trace";
 type Inspection = { kind: "paper" | "gap"; id: string };
 const navigation = [
 	{ id: "overview", label: "Overview", icon: Layers3 },
@@ -173,40 +173,40 @@ const viewCopy: Record<
 	{ eyebrow: string; title: string; description: string }
 > = {
 	overview: {
-		eyebrow: "RE:GAP / RESEARCH OBSERVATORY",
-		title: "Knowledge constellation.",
+		eyebrow: "Overview",
+		title: "Overview",
 		description:
-			"A considered space to investigate literature, trace evidence, and turn questions into experiments.",
+			"Your research question, the evidence behind it and the experiments that test it.",
 	},
 	library: {
-		eyebrow: "LITERATURE / 01",
-		title: "A clearer view of the literature.",
+		eyebrow: "Literature",
+		title: "Paper library",
 		description:
-			"Keep sources organized, revisit limitations, and connect what you have read.",
+			"Papers you imported or added, with the passages you quoted from each. Imported metadata names its source; the quotes are yours to check.",
 	},
 	coverage: {
-		eyebrow: "COVERAGE / 02",
-		title: "See what the literature has already tested.",
+		eyebrow: "Coverage",
+		title: "Coverage matrix",
 		description:
-			"Every Method and Result passage you save is tagged with the attacks, explainers, models and datasets it names. Empty cells are combinations no paper in your library covers yet.",
+			"Which combinations of attacks, explainers, models and datasets your papers have tested, read from the Method and Result passages you saved. An empty cell is a candidate gap.",
 	},
 	gaps: {
-		eyebrow: "DISCOVERY / 03",
-		title: "Explore what remains unanswered.",
+		eyebrow: "Discovery",
+		title: "Gap explorer",
 		description:
-			"Shortlist research questions, inspect their supporting papers, and challenge them before claiming novelty.",
+			"Candidate research questions, each linked to the passages that motivate it. A gap stays a hypothesis until it has been reviewed against related work.",
 	},
 	experiments: {
-		eyebrow: "VALIDATION / 04",
-		title: "Turn questions into experiments.",
+		eyebrow: "Validation",
+		title: "Experiments",
 		description:
-			"Document a falsifiable hypothesis, a baseline, and a measurable outcome for every proposed test.",
+			"Each plan states a hypothesis, a baseline and a metric. Logged results compare the original and the perturbed input side by side.",
 	},
 	trace: {
-		eyebrow: "PROVENANCE / 05",
-		title: "Trace every claim to its source.",
+		eyebrow: "Provenance",
+		title: "Traceability",
 		description:
-			"Follow each candidate gap from the papers and quoted passages behind it to the experiments that test it.",
+			"Every candidate gap traced from its papers and quoted passages to the experiments that test it.",
 	},
 };
 
@@ -382,6 +382,10 @@ export function ImmersiveWorkspace() {
 		records: WorkspaceRecords;
 	} | null>(null);
 	const [notice, setNotice] = useState<string | null>(null);
+	const [caseStudy, setCaseStudy] = useState<{
+		loading: boolean;
+		error: string | null;
+	}>({ loading: false, error: null });
 	const [pdfPaperId, setPdfPaperId] = useState<string | null>(null);
 	const [relatedPaper, setRelatedPaper] = useState<Paper | null>(null);
 	const [teamLink, setTeamLink] = usePersistentState<TeamLink | null>(
@@ -576,6 +580,22 @@ export function ImmersiveWorkspace() {
 	const dataReady = papersReady && gapsReady && savedReady && experimentsReady;
 
 	useEffect(() => {
+		// Each page has its own address (#library, #experiments, …), so refresh,
+		// Back and Forward keep the reader where they were.
+		function syncFromAddress() {
+			setView(viewFromHash(window.location.hash));
+			setMenuOpen(false);
+		}
+		syncFromAddress();
+		window.addEventListener("popstate", syncFromAddress);
+		window.addEventListener("hashchange", syncFromAddress);
+		return () => {
+			window.removeEventListener("popstate", syncFromAddress);
+			window.removeEventListener("hashchange", syncFromAddress);
+		};
+	}, []);
+
+	useEffect(() => {
 		// The inspector is part of the three-column layout on wide screens.
 		if (window.matchMedia("(min-width: 1351px)").matches) {
 			setInspectorOpen(true);
@@ -622,6 +642,15 @@ export function ImmersiveWorkspace() {
 	}, [showExperimentForm]);
 
 	function navigate(next: View) {
+		const address = hashForView(next);
+		if (window.location.hash !== address)
+			window.history.pushState(
+				null,
+				"",
+				address || `${window.location.pathname}${window.location.search}`,
+			);
+		// A new page starts at its top, not at the previous page's scroll position.
+		if (next !== view) window.scrollTo({ top: 0 });
 		setView(next);
 		setNotice(null);
 		setQuery("");
@@ -1467,6 +1496,56 @@ export function ImmersiveWorkspace() {
 		}
 	}
 
+	async function openCaseStudy() {
+		if (!dataReady || caseStudy.loading) return;
+		setCaseStudy({ loading: true, error: null });
+		try {
+			const response = await fetch(CASE_STUDY_URL);
+			if (!response.ok)
+				throw new Error(
+					`The case study could not be loaded (HTTP ${response.status}).`,
+				);
+			const imported = parseWorkspaceExport(
+				await response.json(),
+				demoPapers.map((paper) => paper.id),
+				demoGaps.map((gap) => gap.id),
+			);
+			const records: WorkspaceRecords = {
+				customPapers: imported.customPapers,
+				customGaps: imported.customGaps,
+				savedGapIds: imported.savedGapIds,
+				experiments: imported.experiments,
+			};
+			const empty =
+				customPapers.length === 0 &&
+				customGaps.length === 0 &&
+				experiments.length === 0 &&
+				savedGapIds.length === 0;
+			if (empty)
+				applyImport(
+					records,
+					"Case study opened. It is now your workspace: edit it, export it or replace it.",
+				);
+			else setPendingImport({ fileName: "the case study", records });
+			setCaseStudy({ loading: false, error: null });
+		} catch (error) {
+			setCaseStudy({
+				loading: false,
+				error:
+					error instanceof Error
+						? error.message
+						: "The case study could not be loaded.",
+			});
+		}
+	}
+
+	const hasOwnRecords =
+		customPapers.length > 0 || customGaps.length > 0 || experiments.length > 0;
+	const focusGap = pickFocusGap(customGaps, experiments, savedGapIds);
+	const ownPassages = customPapers.reduce(
+		(sum, paper) => sum + (paper.evidence?.length ?? 0),
+		0,
+	);
 	const content = viewCopy[view];
 
 	return (
@@ -1489,7 +1568,7 @@ export function ImmersiveWorkspace() {
 							<b>:</b>
 						</div>
 						<div className="brand-name">
-							re<span>:</span>gap<small>RESEARCH INTELLIGENCE</small>
+							re<span>:</span>gap<small>Research gap workspace</small>
 						</div>
 						<button
 							type="button"
@@ -1654,7 +1733,7 @@ export function ImmersiveWorkspace() {
 							>
 								<Menu size={20} />
 							</button>
-							<span>Observatory</span>
+							<span>{teamLink ? teamLink.teamName : "My workspace"}</span>
 							<ChevronRight size={14} />
 							<strong>
 								{navigation.find((item) => item.id === view)?.label}
@@ -1662,7 +1741,7 @@ export function ImmersiveWorkspace() {
 						</div>
 						<div className="topbar-system">
 							<span className="topbar-system-dot" aria-hidden="true" />
-							{teamLink ? "LOCAL-FIRST / TEAM SYNC" : "LOCAL-FIRST / NO SYNC"}
+							{teamLink ? "Synced with your team" : "Saved in this browser"}
 						</div>
 						<div className="topbar-actions">
 							<form
@@ -1808,78 +1887,113 @@ export function ImmersiveWorkspace() {
 								</button>
 							</div>
 						)}
-						<div className="section-heading">
-							<div>
-								<p className="eyebrow">
-									<span className="eyebrow-line" />
-									{content.eyebrow}
-								</p>
-								<h1>
-									{view === "overview" ? (
-										<>
-											Knowledge <em>constellation.</em>
-										</>
+						{view !== "overview" && (
+							<div className="section-heading">
+								<div>
+									<p className="eyebrow">
+										<span className="eyebrow-line" />
+										{content.eyebrow}
+									</p>
+									<h1>{content.title}</h1>
+									<p className="section-description">{content.description}</p>
+								</div>
+								<div className="section-action">
+									<button
+										type="button"
+										className="ghost-button"
+										disabled={!dataReady}
+										onClick={() => setPaperSearch({ query: "" })}
+									>
+										<Search size={17} /> Find papers
+									</button>
+									{view === "gaps" ? (
+										<button
+											type="button"
+											className="primary-button"
+											disabled={!dataReady}
+											onClick={() => setShowAddGap(true)}
+										>
+											<Plus size={17} /> New research gap
+										</button>
+									) : view === "experiments" ? (
+										<button
+											type="button"
+											className="primary-button"
+											onClick={() => startExperiment()}
+											disabled={!dataReady}
+										>
+											<Plus size={17} /> New experiment
+										</button>
 									) : (
-										content.title
+										<button
+											type="button"
+											className="primary-button"
+											disabled={!dataReady}
+											onClick={() => setShowAddPaper(true)}
+										>
+											<Plus size={17} /> Add a paper
+										</button>
 									)}
-								</h1>
-								<p className="section-description">{content.description}</p>
+								</div>
 							</div>
-							<div className="section-action">
-								<button
-									type="button"
-									className="ghost-button"
-									disabled={!dataReady}
-									onClick={() => setPaperSearch({ query: "" })}
-								>
-									<Search size={17} /> Find papers
-								</button>
-								{view === "gaps" ? (
-									<button
-										type="button"
-										className="primary-button"
-										disabled={!dataReady}
-										onClick={() => setShowAddGap(true)}
-									>
-										<Plus size={17} /> New research gap
-									</button>
-								) : view === "experiments" ? (
-									<button
-										type="button"
-										className="primary-button"
-										onClick={() => startExperiment()}
-										disabled={!dataReady}
-									>
-										<Plus size={17} /> New experiment
-									</button>
-								) : (
-									<button
-										type="button"
-										className="primary-button"
-										disabled={!dataReady}
-										onClick={() => setShowAddPaper(true)}
-									>
-										<Plus size={17} /> Add a paper
-									</button>
-								)}
-							</div>
-						</div>
+						)}
 
-						{view === "overview" && (
-							<AtlasOverview
-								papers={papers}
-								gaps={gaps}
-								experiments={experiments}
-								savedGapIds={savedGapIds}
-								showSamples={showSamples}
-								selectedId={inspection?.id ?? null}
-								onSelectPaper={inspectPaper}
-								onSelectGap={inspectGap}
-								onSelectExperiment={() => navigate("experiments")}
-								onAddPaper={() => setShowAddPaper(true)}
-								onViewGaps={() => navigate("gaps")}
-								onViewLibrary={() => navigate("library")}
-							/>
+						{view === "overview" && dataReady && (
+							<>
+								{!hasOwnRecords ? (
+									<WelcomePanel
+										loading={caseStudy.loading}
+										error={caseStudy.error}
+										disabled={!dataReady}
+										onOpenCaseStudy={openCaseStudy}
+										onFindPapers={() => setPaperSearch({ query: "" })}
+										onImportBackup={() => importRef.current?.click()}
+									/>
+								) : focusGap ? (
+									<CaseStudyOverview
+										gap={focusGap}
+										papers={allPapers}
+										experiments={experiments}
+										onInspectGap={inspectGap}
+										onOpenLibrary={() => navigate("library")}
+										onOpenGaps={() => navigate("gaps")}
+										onOpenExperiments={() => navigate("experiments")}
+										onShowExperiment={showExperiment}
+										onFindPapers={() => setPaperSearch({ query: "" })}
+										onAddPaper={() => setShowAddPaper(true)}
+										disabled={!dataReady}
+									/>
+								) : (
+									<NextStepPanel
+										papers={customPapers.length}
+										passages={ownPassages}
+										onOpenLibrary={() => navigate("library")}
+										onNewGap={() => {
+											navigate("gaps");
+											setShowAddGap(true);
+										}}
+										onFindPapers={() => setPaperSearch({ query: "" })}
+										disabled={!dataReady}
+									/>
+								)}
+								{(hasOwnRecords || showSamples) && (
+									<AtlasOverview
+										variant="map"
+										papers={papers}
+										gaps={gaps}
+										experiments={experiments}
+										savedGapIds={savedGapIds}
+										showSamples={showSamples}
+										selectedId={inspection?.id ?? null}
+										onSelectPaper={inspectPaper}
+										onSelectGap={inspectGap}
+										onSelectExperiment={() => navigate("experiments")}
+										onAddPaper={() => setShowAddPaper(true)}
+										onViewGaps={() => navigate("gaps")}
+										onViewLibrary={() => navigate("library")}
+									/>
+								)}
+							</>
 						)}
 
 						{view === "library" && (

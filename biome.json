@@ -7,7 +7,7 @@
 	},
 	"files": {
 		"ignoreUnknown": false,
-		"includes": ["**", "!experiments/*/results"]
+		"includes": ["**", "!experiments/*/results", "!apps/web/public/case-study"]
 	},
 	"formatter": {
 		"enabled": true,
