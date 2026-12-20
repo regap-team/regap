@@ -2876,6 +2876,11 @@ export function ImmersiveWorkspace() {
 					return paper ? (
 						<PdfReader
 							paper={paper}
+							team={
+								teamLink
+									? { id: teamLink.teamId, name: teamLink.teamName }
+									: null
+							}
 							onAddEvidence={(evidence) => addEvidence(paper.id, evidence)}
 							onVerifyEvidence={(id) => verifyEvidence(paper.id, id)}
 							onClose={() => setPdfPaperId(null)}

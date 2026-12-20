@@ -31,6 +31,7 @@ import {
 	type StoredPdf,
 	savePdf,
 } from "@/lib/pdf-store";
+import { downloadPdf, pdfApi, uploadPdf } from "@/lib/pdf-sync";
 import {
 	dehyphenate,
 	findQuote,
@@ -39,6 +40,7 @@ import {
 	type QuoteMatch,
 } from "@/lib/quote-match";
 import type { Evidence, Paper } from "@/lib/research-models";
+import { MAX_SHARED_PDF_BYTES, type SharedPdf } from "@/lib/shared-pdfs";
 
 type PdfJs = typeof import("pdfjs-dist");
 
@@ -61,15 +63,19 @@ type CheckState =
 
 export function PdfReader({
 	paper,
+	team,
 	onAddEvidence,
 	onVerifyEvidence,
 	onClose,
 }: {
 	paper: Paper;
+	/** The linked team workspace; its members share PDFs. */
+	team?: { id: string; name: string } | null;
 	onAddEvidence: (evidence: Evidence) => void;
 	onVerifyEvidence: (evidenceId: string) => void;
 	onClose: () => void;
 }) {
+	const teamId = team?.id ?? null;
 	const dialogRef = useModalFocus<HTMLDivElement>(onClose);
 	const fileRef = useRef<HTMLInputElement>(null);
 	const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -95,6 +101,8 @@ export function PdfReader({
 	const [note, setNote] = useState("");
 	const [location, setLocation] = useState("");
 	const [savedMessage, setSavedMessage] = useState<string | null>(null);
+	const [teamStatus, setTeamStatus] = useState<string | null>(null);
+	const [newerShared, setNewerShared] = useState<SharedPdf | null>(null);
 
 	const firstPrintedPage = stored?.firstPrintedPage;
 	const locate = useCallback(
@@ -130,27 +138,85 @@ export function PdfReader({
 
 	useEffect(() => {
 		let cancelled = false;
-		loadPdf(paper.id)
-			.then((record) => {
+		(async () => {
+			let record = await loadPdf(paper.id);
+			if (cancelled) return;
+			if (record) {
+				setStored(record);
+				void openDocument(record);
+			}
+			if (!teamId) {
+				if (!record) setLoading(false);
+				return;
+			}
+			// With a team linked, fetch a teammate's copy when this browser has
+			// none, and offer a newer one when it differs.
+			const shared = await pdfApi
+				.list(teamId)
+				.then((pdfs) => pdfs.find((pdf) => pdf.paperId === paper.id))
+				.catch(() => undefined);
+			if (cancelled) return;
+			if (!record && shared) {
+				setTeamStatus(`Getting ${shared.uploadedBy}'s copy from the team…`);
+				record = await downloadPdf(teamId, shared);
 				if (cancelled) return;
-				if (record) {
-					setStored(record);
-					void openDocument(record);
-				} else setLoading(false);
-			})
-			.catch((cause: unknown) => {
-				if (cancelled) return;
-				setError(
-					cause instanceof Error
-						? cause.message
-						: "Could not read PDF storage.",
-				);
-				setLoading(false);
-			});
+				setStored(record);
+				setTeamStatus(`Shared by ${shared.uploadedBy}.`);
+				void openDocument(record);
+			} else if (!record) setLoading(false);
+			else if (
+				shared &&
+				shared.sha256 !== record.sha256 &&
+				Date.parse(shared.savedAt) > Date.parse(record.savedAt)
+			)
+				setNewerShared(shared);
+		})().catch((cause: unknown) => {
+			if (cancelled) return;
+			setError(
+				cause instanceof Error ? cause.message : "Could not read PDF storage.",
+			);
+			setTeamStatus(null);
+			setLoading(false);
+		});
 		return () => {
 			cancelled = true;
 		};
-	}, [paper.id, openDocument]);
+	}, [paper.id, teamId, openDocument]);
+
+	async function share(record: StoredPdf) {
+		if (!teamId || !team) return;
+		if (record.size > MAX_SHARED_PDF_BYTES) {
+			setTeamStatus(
+				`Kept in this browser only: PDFs over ${MAX_SHARED_PDF_BYTES / 1_000_000} MB are not shared.`,
+			);
+			return;
+		}
+		setTeamStatus(`Sharing with ${team.name}…`);
+		try {
+			await uploadPdf(teamId, record);
+			setTeamStatus(`Shared with ${team.name}.`);
+		} catch (cause) {
+			setTeamStatus(
+				`Not shared yet (${cause instanceof Error ? cause.message : "upload failed"}). Sync now in Team will retry.`,
+			);
+		}
+	}
+
+	async function loadNewerShared() {
+		if (!teamId || !newerShared) return;
+		setTeamStatus(`Getting ${newerShared.uploadedBy}'s copy…`);
+		try {
+			const record = await downloadPdf(teamId, newerShared);
+			setNewerShared(null);
+			setStored(record);
+			setTeamStatus(`Shared by ${newerShared.uploadedBy}.`);
+			await openDocument(record);
+		} catch (cause) {
+			setTeamStatus(
+				cause instanceof Error ? cause.message : "Could not get the team copy.",
+			);
+		}
+	}
 
 	useEffect(() => () => void doc?.destroy(), [doc]);
 
@@ -256,7 +322,9 @@ export function PdfReader({
 		try {
 			await savePdf(record);
 			setStored(record);
+			setNewerShared(null);
 			await openDocument(record);
+			void share(record);
 		} catch (cause) {
 			setError(
 				cause instanceof Error ? cause.message : "Could not save this PDF.",
@@ -267,7 +335,9 @@ export function PdfReader({
 	async function remove() {
 		if (
 			!window.confirm(
-				"Remove this PDF from this browser? Your saved passages stay.",
+				teamId
+					? "Remove this PDF from this browser? Your saved passages stay, and the team keeps its copy."
+					: "Remove this PDF from this browser? Your saved passages stay.",
 			)
 		)
 			return;
@@ -287,6 +357,8 @@ export function PdfReader({
 			...stored,
 			firstPrintedPage:
 				Number.isFinite(number) && number > 0 ? number : undefined,
+			// Newer than the team copy, so the next sync shares the numbering.
+			savedAt: new Date().toISOString(),
 		};
 		setStored(record);
 		await savePdf(record).catch(() => undefined);
@@ -435,7 +507,9 @@ export function PdfReader({
 								<p>
 									Read it here, select a passage to save it as evidence with its
 									page number, and check your saved quotes against the PDF text.
-									The file stays in this browser.
+									{team
+										? ` The file is shared with ${team.name}.`
+										: " The file stays in this browser."}
 								</p>
 								<button
 									type="button"
@@ -609,13 +683,33 @@ export function PdfReader({
 							)}
 						</section>
 
-						{stored && (
+						{(stored || teamStatus) && (
 							<section className="pdf-side-block pdf-file">
 								<h3>File</h3>
-								<p className="pdf-hint">
-									{stored.name} · {(stored.size / 1_000_000).toFixed(1)} MB
-								</p>
-								{!labels && (
+								{stored && (
+									<p className="pdf-hint">
+										{stored.name} · {(stored.size / 1_000_000).toFixed(1)} MB
+									</p>
+								)}
+								{teamStatus && (
+									<p className="pdf-hint" role="status">
+										{teamStatus}
+									</p>
+								)}
+								{newerShared && (
+									<p className="pdf-saved">
+										{newerShared.uploadedBy} attached a newer copy (
+										{newerShared.name}).{" "}
+										<button
+											type="button"
+											className="text-action"
+											onClick={loadNewerShared}
+										>
+											Use team copy
+										</button>
+									</p>
+								)}
+								{stored && !labels && (
 									<label className="pdf-first-page">
 										Printed number of PDF page 1
 										<input
@@ -627,22 +721,24 @@ export function PdfReader({
 										/>
 									</label>
 								)}
-								<div className="pdf-capture-actions">
-									<button
-										type="button"
-										className="ghost-button"
-										onClick={() => fileRef.current?.click()}
-									>
-										<FileUp size={15} /> Replace
-									</button>
-									<button
-										type="button"
-										className="ghost-button"
-										onClick={remove}
-									>
-										<Trash2 size={15} /> Remove
-									</button>
-								</div>
+								{stored && (
+									<div className="pdf-capture-actions">
+										<button
+											type="button"
+											className="ghost-button"
+											onClick={() => fileRef.current?.click()}
+										>
+											<FileUp size={15} /> Replace
+										</button>
+										<button
+											type="button"
+											className="ghost-button"
+											onClick={remove}
+										>
+											<Trash2 size={15} /> Remove
+										</button>
+									</div>
+								)}
 							</section>
 						)}
 					</aside>
