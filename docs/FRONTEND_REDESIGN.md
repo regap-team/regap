@@ -1,7 +1,5 @@
 # Re:Gap — Observatory redesign
 
-> **Superseded (December 2026).** The app now uses the "Journal" look in `apps/web/app/journal.css`, loaded after every other stylesheet: Newsreader for titles, findings and quotations, Geist for the interface, one accent colour per theme. It re-points the `--rg-*` tokens this document introduced, so the components below are unchanged. Screenshots: `docs/screenshots/journal-redesign/`.
-
 This is a staged redesign of the real application, not an unrelated visual mock-up. Preserve researcher data, accessibility, and functional flows while upgrading the experience in small testable releases.
 
 ## Design thesis

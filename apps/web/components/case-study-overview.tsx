@@ -6,11 +6,7 @@ import {
 	BookOpen,
 	FileSearch,
 	FileUp,
-	FlaskConical,
-	FolderSearch,
 	LoaderCircle,
-	Quote,
-	Search,
 } from "lucide-react";
 import { EvidenceCard } from "@/components/citation-badge";
 import {
@@ -39,50 +35,28 @@ const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
 const plural = (count: number, noun: string, many = `${noun}s`) =>
 	`${count} ${count === 1 ? noun : many}`;
 
-/** First-visit screen: what Re:Gap does, and the case study one click away. */
+/** First-visit card: what Re:Gap does, and the case study one click away. */
 export function WelcomePanel({
 	loading,
 	error,
 	disabled,
 	onOpenCaseStudy,
-	onFindPapers,
 	onImportBackup,
 }: {
 	loading: boolean;
 	error: string | null;
 	disabled: boolean;
 	onOpenCaseStudy: () => void;
-	onFindPapers: () => void;
 	onImportBackup: () => void;
 }) {
-	const steps = [
-		{
-			icon: Search,
-			title: "Find papers",
-			text: "Search OpenAlex and Crossref, or add a paper by hand.",
-		},
-		{
-			icon: Quote,
-			title: "Quote the evidence",
-			text: "Save exact passages with page numbers, checked against the PDF.",
-		},
-		{
-			icon: FolderSearch,
-			title: "Define the gap",
-			text: "Link a candidate question to its passages and review it.",
-		},
-		{
-			icon: FlaskConical,
-			title: "Test it",
-			text: "Plan the experiment and log original vs. perturbed results.",
-		},
-	];
 	return (
-		<section className="cs-welcome" aria-labelledby="cs-welcome-title">
-			<p className="cs-kicker">Research gap workspace</p>
-			<h1 id="cs-welcome-title">
-				Find a research gap you can <em>defend</em>.
-			</h1>
+		<section className="cs-card cs-welcome" aria-labelledby="cs-welcome-title">
+			<p className="cs-kicker">
+				<BookOpen size={13} aria-hidden="true" /> Start here / Case study
+			</p>
+			<h2 id="cs-welcome-title">
+				Find a research gap you can <em>defend.</em>
+			</h2>
 			<p className="cs-lede">
 				Re:Gap keeps papers, quoted evidence, candidate gaps and experiment
 				results linked, so every claim can be traced back to the page it came
@@ -101,14 +75,6 @@ export function WelcomePanel({
 						<BookOpen size={17} aria-hidden="true" />
 					)}
 					{loading ? "Opening the case study…" : "Open the case study"}
-				</button>
-				<button
-					type="button"
-					className="ghost-button"
-					onClick={onFindPapers}
-					disabled={disabled}
-				>
-					<Search size={17} aria-hidden="true" /> Find papers
 				</button>
 				<button
 					type="button"
@@ -145,16 +111,6 @@ export function WelcomePanel({
 					Open it <ArrowRight size={15} aria-hidden="true" />
 				</span>
 			</button>
-			<ol className="cs-steps">
-				{steps.map((step, index) => (
-					<li key={step.title}>
-						<span className="cs-step-number">0{index + 1}</span>
-						<step.icon size={18} aria-hidden="true" />
-						<strong>{step.title}</strong>
-						<span>{step.text}</span>
-					</li>
-				))}
-			</ol>
 		</section>
 	);
 }
@@ -316,9 +272,6 @@ type Props = {
 	onOpenGaps: () => void;
 	onOpenExperiments: () => void;
 	onShowExperiment: (id: string) => void;
-	onFindPapers: () => void;
-	onAddPaper: () => void;
-	disabled: boolean;
 };
 
 /** The overview for a workspace with a research question: its whole chain on one page. */
@@ -331,9 +284,6 @@ export function CaseStudyOverview({
 	onOpenGaps,
 	onOpenExperiments,
 	onShowExperiment,
-	onFindPapers,
-	onAddPaper,
-	disabled,
 }: Props) {
 	const linkedExperiments = experiments.filter(
 		(experiment) => experiment.gapId === gap.id,
@@ -437,69 +387,63 @@ export function CaseStudyOverview({
 
 	return (
 		<div className="cs-overview">
-			<header className="cs-hero">
-				<div className="cs-hero-meta">
-					<span className="cs-kicker">Research question</span>
-					<span className={`cs-status cs-status--${status}`}>
-						{gapReviewLabel(gap)}
-					</span>
-				</div>
-				<h1>{gap.title}</h1>
-				{setup.length > 0 && (
-					<p className="cs-setup">
-						{setup.map((part) => (
-							<span key={part}>{part}</span>
-						))}
-					</p>
-				)}
-				<div className="cs-hero-actions">
-					<button
-						type="button"
-						className="ghost-button"
-						onClick={() => onInspectGap(gap.id)}
-					>
-						<FileSearch size={16} aria-hidden="true" /> Inspect the gap
-					</button>
-					<button
-						type="button"
-						className="ghost-button"
-						onClick={onFindPapers}
-						disabled={disabled}
-					>
-						<Search size={16} aria-hidden="true" /> Find papers
-					</button>
-					<button
-						type="button"
-						className="primary-button"
-						onClick={onAddPaper}
-						disabled={disabled}
-					>
-						Add a paper
-					</button>
-				</div>
-			</header>
-
-			<nav
-				className="cs-trace"
-				aria-label="Traceability from papers to results"
+			<section
+				className="cs-card cs-question"
+				aria-labelledby="cs-question-title"
 			>
-				{trace.map((item) => (
-					<button key={item.label} type="button" onClick={item.onClick}>
-						<span className="cs-trace-label">
-							{item.step} {item.label}
+				<header className="cs-hero">
+					<div className="cs-hero-meta">
+						<span className="cs-kicker">
+							<FileSearch size={13} aria-hidden="true" /> Research question
 						</span>
-						<strong>{item.value}</strong>
-						<span className="cs-trace-detail">{item.detail}</span>
-					</button>
-				))}
-			</nav>
+						<span className={`cs-status cs-status--${status}`}>
+							{gapReviewLabel(gap)}
+						</span>
+					</div>
+					<h2 id="cs-question-title">{gap.title}</h2>
+					{setup.length > 0 && (
+						<p className="cs-setup">
+							{setup.map((part) => (
+								<span key={part}>{part}</span>
+							))}
+						</p>
+					)}
+					<div className="cs-hero-actions">
+						<button
+							type="button"
+							className="ghost-button"
+							onClick={() => onInspectGap(gap.id)}
+						>
+							<FileSearch size={16} aria-hidden="true" /> Inspect the gap
+						</button>
+					</div>
+				</header>
+
+				<nav
+					className="cs-trace"
+					aria-label="Traceability from papers to results"
+				>
+					{trace.map((item) => (
+						<button key={item.label} type="button" onClick={item.onClick}>
+							<span className="cs-trace-label">
+								{item.step} / {item.label}
+							</span>
+							<strong>{item.value}</strong>
+							<span className="cs-trace-detail">{item.detail}</span>
+						</button>
+					))}
+				</nav>
+			</section>
 
 			{first && last && (
-				<section className="cs-finding" aria-labelledby="cs-finding-title">
+				<section
+					className="cs-card cs-finding"
+					aria-labelledby="cs-finding-title"
+				>
 					<div className="cs-finding-copy">
-						<h2 id="cs-finding-title" className="cs-kicker">
+						<h3 id="cs-finding-title" className="cs-kicker">
 							Key finding
-						</h2>
+						</h3>
 						<p className="cs-finding-text">
 							At ε = {formatEpsilon(first.epsilon)}, {first.attack} changed the
 							label of{" "}
@@ -572,9 +516,12 @@ export function CaseStudyOverview({
 			)}
 
 			{example && (
-				<section className="cs-example-pair" aria-labelledby="cs-pair-title">
+				<section
+					className="cs-card cs-example-pair"
+					aria-labelledby="cs-pair-title"
+				>
 					<header className="cs-section-head">
-						<h2 id="cs-pair-title">Original vs. perturbed</h2>
+						<h3 id="cs-pair-title">Original vs. perturbed</h3>
 						<p>
 							{example.result.sampleId} · {example.result.attack} ε ={" "}
 							{formatEpsilon(example.result.epsilon)}
@@ -680,9 +627,12 @@ export function CaseStudyOverview({
 			)}
 
 			{featuredEvidence.length > 0 && (
-				<section className="cs-evidence" aria-labelledby="cs-evidence-title">
+				<section
+					className="cs-card cs-evidence"
+					aria-labelledby="cs-evidence-title"
+				>
 					<header className="cs-section-head">
-						<h2 id="cs-evidence-title">Evidence behind the gap</h2>
+						<h3 id="cs-evidence-title">Evidence behind the gap</h3>
 						<button
 							type="button"
 							className="text-action"
@@ -725,17 +675,17 @@ export function NextStepPanel({
 }) {
 	return (
 		<section
-			className="cs-welcome cs-welcome--compact"
+			className="cs-card cs-welcome cs-welcome--compact"
 			aria-labelledby="cs-next-title"
 		>
-			<p className="cs-kicker">Overview</p>
-			<h1 id="cs-next-title">
+			<p className="cs-kicker">Next step</p>
+			<h2 id="cs-next-title">
 				{papers === 0
 					? "Start with the papers."
 					: passages === 0
 						? "Quote the passages that matter."
 						: "Turn your evidence into a gap."}
-			</h1>
+			</h2>
 			<p className="cs-lede">
 				{plural(papers, "paper")} and {plural(passages, "quoted passage")} so
 				far.{" "}

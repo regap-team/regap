@@ -173,40 +173,40 @@ const viewCopy: Record<
 	{ eyebrow: string; title: string; description: string }
 > = {
 	overview: {
-		eyebrow: "Overview",
-		title: "Overview",
+		eyebrow: "RE:GAP / RESEARCH OBSERVATORY",
+		title: "Knowledge constellation.",
 		description:
-			"Your research question, the evidence behind it and the experiments that test it.",
+			"A considered space to investigate literature, trace evidence, and turn questions into experiments.",
 	},
 	library: {
-		eyebrow: "Literature",
-		title: "Paper library",
+		eyebrow: "LITERATURE / 01",
+		title: "A clearer view of the literature.",
 		description:
-			"Papers you imported or added, with the passages you quoted from each. Imported metadata names its source; the quotes are yours to check.",
+			"Keep sources organized, revisit limitations, and connect what you have read.",
 	},
 	coverage: {
-		eyebrow: "Coverage",
-		title: "Coverage matrix",
+		eyebrow: "COVERAGE / 02",
+		title: "See what the literature has already tested.",
 		description:
-			"Which combinations of attacks, explainers, models and datasets your papers have tested, read from the Method and Result passages you saved. An empty cell is a candidate gap.",
+			"Every Method and Result passage you save is tagged with the attacks, explainers, models and datasets it names. Empty cells are combinations no paper in your library covers yet.",
 	},
 	gaps: {
-		eyebrow: "Discovery",
-		title: "Gap explorer",
+		eyebrow: "DISCOVERY / 03",
+		title: "Explore what remains unanswered.",
 		description:
-			"Candidate research questions, each linked to the passages that motivate it. A gap stays a hypothesis until it has been reviewed against related work.",
+			"Shortlist research questions, inspect their supporting papers, and challenge them before claiming novelty.",
 	},
 	experiments: {
-		eyebrow: "Validation",
-		title: "Experiments",
+		eyebrow: "VALIDATION / 04",
+		title: "Turn questions into experiments.",
 		description:
-			"Each plan states a hypothesis, a baseline and a metric. Logged results compare the original and the perturbed input side by side.",
+			"Document a falsifiable hypothesis, a baseline, and a measurable outcome for every proposed test.",
 	},
 	trace: {
-		eyebrow: "Provenance",
-		title: "Traceability",
+		eyebrow: "PROVENANCE / 05",
+		title: "Trace every claim to its source.",
 		description:
-			"Every candidate gap traced from its papers and quoted passages to the experiments that test it.",
+			"Follow each candidate gap from the papers and quoted passages behind it to the experiments that test it.",
 	},
 };
 
@@ -1568,7 +1568,7 @@ export function ImmersiveWorkspace() {
 							<b>:</b>
 						</div>
 						<div className="brand-name">
-							re<span>:</span>gap<small>Research gap workspace</small>
+							re<span>:</span>gap<small>RESEARCH INTELLIGENCE</small>
 						</div>
 						<button
 							type="button"
@@ -1733,7 +1733,7 @@ export function ImmersiveWorkspace() {
 							>
 								<Menu size={20} />
 							</button>
-							<span>{teamLink ? teamLink.teamName : "My workspace"}</span>
+							<span>Observatory</span>
 							<ChevronRight size={14} />
 							<strong>
 								{navigation.find((item) => item.id === view)?.label}
@@ -1741,7 +1741,7 @@ export function ImmersiveWorkspace() {
 						</div>
 						<div className="topbar-system">
 							<span className="topbar-system-dot" aria-hidden="true" />
-							{teamLink ? "Synced with your team" : "Saved in this browser"}
+							{teamLink ? "LOCAL-FIRST / TEAM SYNC" : "LOCAL-FIRST / NO SYNC"}
 						</div>
 						<div className="topbar-actions">
 							<form
@@ -1887,112 +1887,114 @@ export function ImmersiveWorkspace() {
 								</button>
 							</div>
 						)}
-						{view !== "overview" && (
-							<div className="section-heading">
-								<div>
-									<p className="eyebrow">
-										<span className="eyebrow-line" />
-										{content.eyebrow}
-									</p>
-									<h1>{content.title}</h1>
-									<p className="section-description">{content.description}</p>
-								</div>
-								<div className="section-action">
+						<div className="section-heading">
+							<div>
+								<p className="eyebrow">
+									<span className="eyebrow-line" />
+									{content.eyebrow}
+								</p>
+								<h1>
+									{view === "overview" ? (
+										<>
+											Knowledge <em>constellation.</em>
+										</>
+									) : (
+										content.title
+									)}
+								</h1>
+								<p className="section-description">{content.description}</p>
+							</div>
+							<div className="section-action">
+								<button
+									type="button"
+									className="ghost-button"
+									disabled={!dataReady}
+									onClick={() => setPaperSearch({ query: "" })}
+								>
+									<Search size={17} /> Find papers
+								</button>
+								{view === "gaps" ? (
 									<button
 										type="button"
-										className="ghost-button"
+										className="primary-button"
 										disabled={!dataReady}
-										onClick={() => setPaperSearch({ query: "" })}
+										onClick={() => setShowAddGap(true)}
 									>
-										<Search size={17} /> Find papers
+										<Plus size={17} /> New research gap
 									</button>
-									{view === "gaps" ? (
-										<button
-											type="button"
-											className="primary-button"
-											disabled={!dataReady}
-											onClick={() => setShowAddGap(true)}
-										>
-											<Plus size={17} /> New research gap
-										</button>
-									) : view === "experiments" ? (
-										<button
-											type="button"
-											className="primary-button"
-											onClick={() => startExperiment()}
-											disabled={!dataReady}
-										>
-											<Plus size={17} /> New experiment
-										</button>
-									) : (
-										<button
-											type="button"
-											className="primary-button"
-											disabled={!dataReady}
-											onClick={() => setShowAddPaper(true)}
-										>
-											<Plus size={17} /> Add a paper
-										</button>
-									)}
-								</div>
+								) : view === "experiments" ? (
+									<button
+										type="button"
+										className="primary-button"
+										onClick={() => startExperiment()}
+										disabled={!dataReady}
+									>
+										<Plus size={17} /> New experiment
+									</button>
+								) : (
+									<button
+										type="button"
+										className="primary-button"
+										disabled={!dataReady}
+										onClick={() => setShowAddPaper(true)}
+									>
+										<Plus size={17} /> Add a paper
+									</button>
+								)}
 							</div>
-						)}
+						</div>
 
-						{view === "overview" && dataReady && (
+						{view === "overview" && (
 							<>
-								{!hasOwnRecords ? (
+								{dataReady && !hasOwnRecords && (
 									<WelcomePanel
 										loading={caseStudy.loading}
 										error={caseStudy.error}
 										disabled={!dataReady}
 										onOpenCaseStudy={openCaseStudy}
-										onFindPapers={() => setPaperSearch({ query: "" })}
 										onImportBackup={() => importRef.current?.click()}
 									/>
-								) : focusGap ? (
-									<CaseStudyOverview
-										gap={focusGap}
-										papers={allPapers}
-										experiments={experiments}
-										onInspectGap={inspectGap}
-										onOpenLibrary={() => navigate("library")}
-										onOpenGaps={() => navigate("gaps")}
-										onOpenExperiments={() => navigate("experiments")}
-										onShowExperiment={showExperiment}
-										onFindPapers={() => setPaperSearch({ query: "" })}
-										onAddPaper={() => setShowAddPaper(true)}
-										disabled={!dataReady}
-									/>
-								) : (
-									<NextStepPanel
-										papers={customPapers.length}
-										passages={ownPassages}
-										onOpenLibrary={() => navigate("library")}
-										onNewGap={() => {
-											navigate("gaps");
-											setShowAddGap(true);
-										}}
-										onFindPapers={() => setPaperSearch({ query: "" })}
-										disabled={!dataReady}
-									/>
 								)}
-								{(hasOwnRecords || showSamples) && (
-									<AtlasOverview
-										variant="map"
-										papers={papers}
-										gaps={gaps}
-										experiments={experiments}
-										savedGapIds={savedGapIds}
-										showSamples={showSamples}
-										selectedId={inspection?.id ?? null}
-										onSelectPaper={inspectPaper}
-										onSelectGap={inspectGap}
-										onSelectExperiment={() => navigate("experiments")}
-										onAddPaper={() => setShowAddPaper(true)}
-										onViewGaps={() => navigate("gaps")}
-										onViewLibrary={() => navigate("library")}
-									/>
-								)}
+								<AtlasOverview
+									papers={papers}
+									gaps={gaps}
+									experiments={experiments}
+									savedGapIds={savedGapIds}
+									showSamples={showSamples}
+									selectedId={inspection?.id ?? null}
+									onSelectPaper={inspectPaper}
+									onSelectGap={inspectGap}
+									onSelectExperiment={() => navigate("experiments")}
+									onAddPaper={() => setShowAddPaper(true)}
+									onViewGaps={() => navigate("gaps")}
+									onViewLibrary={() => navigate("library")}
+								/>
+								{dataReady &&
+									hasOwnRecords &&
+									(focusGap ? (
+										<CaseStudyOverview
+											gap={focusGap}
+											papers={allPapers}
+											experiments={experiments}
+											onInspectGap={inspectGap}
+											onOpenLibrary={() => navigate("library")}
+											onOpenGaps={() => navigate("gaps")}
+											onOpenExperiments={() => navigate("experiments")}
+											onShowExperiment={showExperiment}
+										/>
+									) : (
+										<NextStepPanel
+											papers={customPapers.length}
+											passages={ownPassages}
+											onOpenLibrary={() => navigate("library")}
+											onNewGap={() => {
+												navigate("gaps");
+												setShowAddGap(true);
+											}}
+											onFindPapers={() => setPaperSearch({ query: "" })}
+											disabled={!dataReady}
+										/>
+									))}
 							</>
 						)}
 

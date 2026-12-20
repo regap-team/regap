@@ -4,7 +4,7 @@
 
 **Live demo:** https://regap-chi.vercel.app · **Repository:** [github.com/regap-team/regap](https://github.com/regap-team/regap)
 
-![The Re:Gap overview of the case study: the research question, its evidence trail and the key finding](docs/screenshots/journal-redesign/2-overview-light.png)
+![The Re:Gap overview with the case study open: the knowledge constellation of its papers, research gap and experiments](docs/screenshots/case-study/2-overview-light.png)
 
 > **Scope:** Re:Gap supports real scholarly search/import and a human-reviewed evidence workflow. Bundled examples are fictional, labeled and hidden by default (use **Show sample data** to bring them back). Metadata retrieval does not verify scientific claims; source passages and gap decisions need human review. Records stay in this browser unless you export them or turn on optional team sync. PDFs are read in the browser. Optional AI gap suggestions only cite passages you saved, and you confirm every gap yourself.
 
@@ -18,7 +18,9 @@ Open the live demo and choose **Open the case study**. It loads one complete res
 - **Experiment.** ResNet-18 on a class-balanced 1,000-image CIFAR-10 subset, FGSM at ε = 1/255 to 8/255, Grad-CAM on layer 4. Code, data checks and full results are in [experiments/fgsm-gradcam](experiments/fgsm-gradcam/README.md).
 - **Finding.** At ε = 1/255, FGSM already drops accuracy from 89.1% to 55.2%, yet about a third of the fooled images keep a heatmap with SSIM ≥ 0.8 to the clean one. Unrelated image pairs reach a mean SSIM of 0.674, so on 32×32 inputs Grad-CAM's coarse maps cannot tell an attacked image from a clean one.
 
-![Original vs. perturbed: FGSM at ε = 2/255 moves the label from dog to cat while the Grad-CAM heatmap keeps an SSIM of 0.97](docs/screenshots/journal-redesign/4-original-vs-perturbed-light.png)
+![Original vs. perturbed: FGSM at ε = 2/255 moves the label from dog to cat while the Grad-CAM heatmap keeps an SSIM of 0.97](docs/screenshots/case-study/4-original-vs-perturbed-light.png)
+
+Screenshots of the first visit, the research-question summary, the results panel and the traceability graph are in [docs/screenshots/case-study](docs/screenshots/case-study).
 
 ## Quick start
 
@@ -45,7 +47,7 @@ Copy `apps/web/.env.example` to `apps/web/.env.local` to set them locally, or ad
 
 ## What works
 
-- **Overview:** For the candidate gap you are working on: the research question and its review status, the run setup, the trail from papers and passages to experiments and results, the key finding with a chart across perturbation budgets, and the clearest original-vs-perturbed example. Below it, a draggable, zoomable **3D-projected research map**; clicking a paper or gap node opens its evidence in the source inspector. A first visit opens on a welcome screen with the case study one click away.
+- **Overview:** A responsive workspace with a draggable, zoomable **3D-projected knowledge graph**. Clicking a paper or gap node opens its evidence context in the source inspector. Below the graph, a summary of the candidate gap you are working on: the research question and its review status, the run setup, the trail from papers and passages to experiments and results, the key finding with a chart across perturbation budgets, and the clearest original-vs-perturbed example. On a first visit, a card above the graph opens the case study in one click.
 - **Paper library:** Search and sort, add custom papers (title, authors, year, venue, notes, optional DOI/source URL), inspect papers, open manually supplied source links, and delete manually added records.
 - **Scholarly search/import:** Use **Find papers** to search OpenAlex by topic or title, with automatic Crossref fallback when OpenAlex is rate-limited or unavailable. Import source metadata with provider IDs and retrieval timestamps. DOI, URL and normalized-title checks prevent duplicate imports, including matches to manually entered papers. Missing abstracts and venues stay explicitly unavailable. Search handles loading, failure, timeout and empty results.
 - **Evidence capture:** On a real paper's inspector, use **Add source evidence** to save an exact quote, page/section, type, interpretation and a source-check flag. Limitation entries update the paper's displayed limitation. Select these passages when creating or editing a candidate gap.
@@ -68,8 +70,7 @@ Copy `apps/web/.env.example` to `apps/web/.env.local` to set them locally, or ad
 - **Reproducibility card:** Every experiment has a **Run setup** card with what a reader needs to repeat the run: dataset, subset and its hash, model and checkpoint SHA-256, attack and ε, explainer and control, seed, code commit, command, software and hardware. **Fill from metrics.json** reads the `setup` block an experiment script writes (as `experiments/fgsm-gradcam` does) and takes ε from the experiment's logged results. A completeness score names what is still missing. **Copy as Markdown** gives a table for a README and **Copy as LaTeX** a booktabs table for a paper's appendix. The setup is kept in the experiment's version history, in backups and team sync, and in the research notebook and printed trace report.
 - **Team review:** Candidate gaps have a discussion thread with comments, **Approve** and **Request changes**. Approvals apply to the current wording and clear when the gap is edited. Threads sync with the team workspace.
 - **Version history:** Every edit to a gap or experiment plan (including status changes and imported results) is saved as a version with author and time. Compare any version with the one before it and restore an older one; restoring keeps the newer versions in the history.
-- **Usability:** Dark/light theme, responsive navigation, an address for every page (`#library`, `#experiments`, …) so refresh, Back and shared links keep your place, keyboard search (**⌘/Ctrl + K** or **/**), draggable graph with keyboard rotation (arrow keys while a graph control is focused), reduced-motion support, and validated JSON export/import of locally stored user data. An axe-core WCAG 2 A/AA scan of all six pages reports no violations in either theme.
-- **Design:** An academic "Journal" look: Newsreader (SIL Open Font License) for titles, findings and quotations, Geist for the interface, one accent colour per theme, and figures numbered like a paper. Screenshots are in [docs/screenshots/journal-redesign](docs/screenshots/journal-redesign).
+- **Usability:** Dark/light theme, responsive navigation, an address for every page (`#library`, `#experiments`, …) so refresh, Back and shared links keep your place, keyboard search (**⌘/Ctrl + K** or **/**), draggable graph with keyboard rotation (arrow keys while a graph control is focused), reduced-motion support, and validated JSON export/import of locally stored user data.
 
 All interactive state is stored in browser `localStorage` (per browser/device) first. Team sync, when configured, copies it to a shared team workspace on the server on request. Exported JSON can be re-imported using **Import backup**. Import validates the version and linked records, then asks whether to merge or replace. It includes custom papers, custom candidate gaps, shortlists, and experiment plans.
 
