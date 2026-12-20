@@ -14,7 +14,7 @@ import {
 	ZoomIn,
 	ZoomOut,
 } from "lucide-react";
-import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
+import type { PDFDocumentProxy, RenderTask, TextLayer } from "pdfjs-dist";
 import {
 	type ChangeEvent,
 	type FormEvent,
@@ -32,6 +32,7 @@ import {
 	savePdf,
 } from "@/lib/pdf-store";
 import { downloadPdf, pdfApi, uploadPdf } from "@/lib/pdf-sync";
+import { enableTextSelection } from "@/lib/pdf-text-selection";
 import {
 	dehyphenate,
 	findQuote,
@@ -82,6 +83,7 @@ export function PdfReader({
 	const textRef = useRef<HTMLDivElement>(null);
 	const pageRef = useRef<HTMLDivElement>(null);
 	const renderTask = useRef<RenderTask | null>(null);
+	const textTask = useRef<TextLayer | null>(null);
 
 	const [stored, setStored] = useState<StoredPdf | null>(null);
 	const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
@@ -220,6 +222,17 @@ export function PdfReader({
 
 	useEffect(() => () => void doc?.destroy(), [doc]);
 
+	// Select whole lines reliably at every zoom (see lib/pdf-text-selection).
+	useEffect(() => {
+		const layer = textRef.current;
+		if (!layer) return;
+		const support = enableTextSelection(
+			layer,
+			layer.closest<HTMLElement>(".pdf-stage"),
+		);
+		return () => support.destroy();
+	}, []);
+
 	// Render the current page: canvas for pixels, text layer for selection.
 	useEffect(() => {
 		if (!doc) return;
@@ -247,12 +260,16 @@ export function PdfReader({
 				transform: ratio === 1 ? undefined : [ratio, 0, 0, ratio, 0, 0],
 			});
 			renderTask.current = task;
+			// Stop the previous page or zoom first: a text layer still streaming
+			// would keep adding spans at its old size on top of the new ones.
+			textTask.current?.cancel();
 			textLayer.replaceChildren();
 			const layer = new pdfjs.TextLayer({
 				textContentSource: page.streamTextContent(),
 				container: textLayer,
 				viewport,
 			});
+			textTask.current = layer;
 			await Promise.all([
 				task.promise.catch(() => undefined),
 				layer.render().catch(() => undefined),
@@ -262,6 +279,14 @@ export function PdfReader({
 			cancelled = true;
 		};
 	}, [doc, pageNumber, scale]);
+
+	useEffect(
+		() => () => {
+			textTask.current?.cancel();
+			renderTask.current?.cancel();
+		},
+		[],
+	);
 
 	async function extractAllText(): Promise<PageText[]> {
 		if (pageTexts) return pageTexts;
