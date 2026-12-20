@@ -18,6 +18,8 @@ import {
 	type SyncOutcome,
 	syncWorkspace,
 } from "@/lib/cloud-client";
+import { describePdfSync, syncPdfs } from "@/lib/pdf-sync";
+import { MAX_SHARED_PDF_BYTES } from "@/lib/shared-pdfs";
 import type { WorkspaceRecords } from "@/lib/workspace-merge";
 
 export type TeamLink = {
@@ -124,7 +126,23 @@ export function TeamSyncDialog({
 				revision: outcome.revision,
 				syncedAt: outcome.syncedAt,
 			});
-			setMessage(`Synced with ${team.name} (revision ${outcome.revision}).`);
+			const synced = `Synced with ${team.name} (revision ${outcome.revision}).`;
+			setMessage(`${synced} Syncing PDFs…`);
+			// The records are saved; a PDF problem is reported, not thrown.
+			try {
+				const report = await syncPdfs(
+					team.id,
+					outcome.workspace.customPapers.map((paper) => paper.id),
+					(done, total) => {
+						if (total) setMessage(`${synced} Syncing PDFs ${done}/${total}…`);
+					},
+				);
+				setMessage(`${synced} ${describePdfSync(report)}`);
+			} catch (cause) {
+				setMessage(
+					`${synced} PDFs were not synced: ${cause instanceof Error ? cause.message : "the PDF service is unavailable"}.`,
+				);
+			}
 		});
 	}
 
@@ -395,7 +413,9 @@ export function TeamSyncDialog({
 						<p className="pdf-hint">
 							Sync merges by record: new papers, passages, gaps, experiments and
 							results from either side are kept. Deleting something locally does
-							not delete it from the team copy. PDFs stay in each browser.
+							not delete it from the team copy. Attached PDFs up to{" "}
+							{MAX_SHARED_PDF_BYTES / 1_000_000} MB are shared too; when two
+							copies differ, the one attached most recently wins.
 						</p>
 					</div>
 				)}

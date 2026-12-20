@@ -283,6 +283,9 @@ const VOCABULARY: Record<FacetId, Term[]> = {
 /** A term a researcher added for their own topic, e.g. a new attack. */
 export type CustomTerm = { facet: FacetId; label: string };
 
+/** Browser storage key for the researcher's own coverage terms. */
+export const CUSTOM_TERMS_STORAGE_KEY = "regap:coverage-terms:v1";
+
 export const MAX_CUSTOM_TERMS = 100;
 
 export function isCustomTermList(value: unknown): value is CustomTerm[] {

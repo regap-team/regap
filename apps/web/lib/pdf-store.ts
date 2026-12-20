@@ -13,7 +13,10 @@ export type StoredPdf = {
 	data: Blob;
 	/** Printed page number of PDF page 1, when the PDF has no page labels. */
 	firstPrintedPage?: number;
+	/** When the file or its page numbering last changed in this browser. */
 	savedAt: string;
+	/** SHA-256 of the file, cached for team sync. */
+	sha256?: string;
 };
 
 export const MAX_PDF_BYTES = 60_000_000;
@@ -69,6 +72,10 @@ export async function loadPdf(paperId: string) {
 
 export async function deletePdf(paperId: string) {
 	await run("readwrite", (store) => store.delete(paperId));
+}
+
+export async function listPdfs() {
+	return (await run("readonly", (store) => store.getAll())) as StoredPdf[];
 }
 
 export async function listPdfPaperIds() {

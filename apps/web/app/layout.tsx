@@ -11,6 +11,7 @@ import "./pdf-reader.css";
 import "./collaboration.css";
 import "./coverage.css";
 import "./reproducibility.css";
+import "./paper-kit.css";
 import "./overview.css";
 import "./journal.css";
 

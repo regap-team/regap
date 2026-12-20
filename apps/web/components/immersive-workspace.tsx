@@ -73,6 +73,7 @@ import {
 	ImportRunsDialog,
 	type RunImport,
 } from "@/components/import-runs-dialog";
+import { PaperKitPanel } from "@/components/paper-kit";
 import { PaperSearchDialog } from "@/components/paper-search-dialog";
 import { PdfReader } from "@/components/pdf-reader";
 import { RelatedPapersDialog } from "@/components/related-papers-dialog";
@@ -2753,6 +2754,14 @@ export function ImmersiveWorkspace() {
 										onRestore={(version) => restoreGap(selectedGap.id, version)}
 									/>
 								)}
+								{selectedGap.id.startsWith("gap-custom-") &&
+									selectedGapChain && (
+										<PaperKitPanel
+											key={`kit-${selectedGap.id}`}
+											chain={selectedGapChain}
+											libraryPapers={customPapers}
+										/>
+									)}
 								<button
 									type="button"
 									className="primary-button inspector-primary"
@@ -2876,6 +2885,11 @@ export function ImmersiveWorkspace() {
 					return paper ? (
 						<PdfReader
 							paper={paper}
+							team={
+								teamLink
+									? { id: teamLink.teamId, name: teamLink.teamName }
+									: null
+							}
 							onAddEvidence={(evidence) => addEvidence(paper.id, evidence)}
 							onVerifyEvidence={(id) => verifyEvidence(paper.id, id)}
 							onClose={() => setPdfPaperId(null)}

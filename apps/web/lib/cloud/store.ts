@@ -23,6 +23,20 @@ export interface CloudStore {
 		expected: number,
 		value: string,
 	): Promise<{ ok: boolean; revision: number }>;
+	/** Set only if absent, expiring after `ttlSeconds`. Returns true when set. */
+	setIfAbsentWithTtl(
+		key: string,
+		value: string,
+		ttlSeconds: number,
+	): Promise<boolean>;
+	/** Remove the expiry of a key so it is kept. */
+	persist(key: string): Promise<void>;
+	/** Length of the string at `key`, 0 when it does not exist. */
+	strlen(key: string): Promise<number>;
+	del(...keys: string[]): Promise<void>;
+	/** Hash field operations (each field is updated atomically). */
+	hset(key: string, field: string, value: string): Promise<void>;
+	hgetall(key: string): Promise<Record<string, string>>;
 }
 
 const CAS_SCRIPT = `
@@ -99,6 +113,39 @@ class UpstashStore implements CloudStore {
 		])) as [number, number];
 		return { ok: Number(result[0]) === 1, revision: Number(result[1]) };
 	}
+
+	async setIfAbsentWithTtl(key: string, value: string, ttlSeconds: number) {
+		return (
+			(await this.command(["SET", key, value, "NX", "EX", ttlSeconds])) === "OK"
+		);
+	}
+
+	async persist(key: string) {
+		await this.command(["PERSIST", key]);
+	}
+
+	async strlen(key: string) {
+		return Number(await this.command(["STRLEN", key]));
+	}
+
+	async del(...keys: string[]) {
+		if (keys.length) await this.command(["DEL", ...keys]);
+	}
+
+	async hset(key: string, field: string, value: string) {
+		await this.command(["HSET", key, field, value]);
+	}
+
+	async hgetall(key: string) {
+		const flat = (await this.command(["HGETALL", key])) as string[] | null;
+		const result: Record<string, string> = {};
+		for (let i = 0; flat && i + 1 < flat.length; i += 2) {
+			const field = flat[i];
+			const value = flat[i + 1];
+			if (field !== undefined && value !== undefined) result[field] = value;
+		}
+		return result;
+	}
 }
 
 export class MemoryStore implements CloudStore {
@@ -146,6 +193,38 @@ export class MemoryStore implements CloudStore {
 		this.values.set(dataKey, value);
 		this.values.set(revKey, String(current + 1));
 		return { ok: true, revision: current + 1 };
+	}
+
+	async setIfAbsentWithTtl(key: string, value: string, ttlSeconds: number) {
+		if (this.alive(key) !== null) return false;
+		this.values.set(key, value);
+		this.expiries.set(key, Date.now() + ttlSeconds * 1000);
+		return true;
+	}
+
+	async persist(key: string) {
+		if (this.alive(key) !== null) this.expiries.delete(key);
+	}
+
+	async strlen(key: string) {
+		return this.alive(key)?.length ?? 0;
+	}
+
+	async del(...keys: string[]) {
+		for (const key of keys) {
+			this.values.delete(key);
+			this.expiries.delete(key);
+		}
+	}
+
+	async hset(key: string, field: string, value: string) {
+		const hash = JSON.parse(this.alive(key) ?? "{}") as Record<string, string>;
+		hash[field] = value;
+		this.values.set(key, JSON.stringify(hash));
+	}
+
+	async hgetall(key: string) {
+		return JSON.parse(this.alive(key) ?? "{}") as Record<string, string>;
 	}
 }
 
