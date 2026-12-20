@@ -2,7 +2,9 @@
 
 **An evidence-first workspace for finding a research gap you can defend.** Papers, quoted passages, candidate gaps, experiments and their results stay linked, so every claim traces back to the page it came from.
 
-**Live demo:** https://regap-chi.vercel.app · **Repository:** [github.com/regap-team/regap](https://github.com/regap-team/regap)
+**Live demo:** [regap-chi.vercel.app](https://regap-chi.vercel.app) · **Repository:** [github.com/regap-team/regap](https://github.com/regap-team/regap)
+
+[![Re:Gap CI](https://github.com/regap-team/regap/actions/workflows/ci.yml/badge.svg)](https://github.com/regap-team/regap/actions/workflows/ci.yml) [![Re:Gap Browser Smoke](https://github.com/regap-team/regap/actions/workflows/browser-smoke.yml/badge.svg)](https://github.com/regap-team/regap/actions/workflows/browser-smoke.yml)
 
 ![The Re:Gap overview with the case study open: the knowledge constellation of its papers, research gap and experiments](docs/screenshots/case-study/2-overview-light.png)
 
@@ -156,10 +158,20 @@ apps/web/
   app/
     layout.tsx              Fonts, metadata, and styles
     page.tsx                App entry point
+    icon.png                Site icon (apple-icon.png for iOS)
+    opengraph-image.png     Link preview image
     workspace.css           Research workspace design system
     globals.css             Tailwind and base tokens
   components/
     immersive-workspace.tsx Main flows, navigation, inspector, forms
+    atlas-overview.tsx      Overview: knowledge graph and insight cards
+    case-study-overview.tsx First-visit card and research-question summary
+    research-graph.tsx      Interactive perspective graph
+    coverage-matrix.tsx     Coverage matrix and related-work comparison
+    experiment-results.tsx  Original vs. perturbed results with input images
+    experiment-series.tsx   Results compared across runs
+    experiment-setup.tsx    Reproducibility (run setup) card
+    trace-graph.tsx         Traceability node map
     add-gap-dialog.tsx      Evidence-linked custom gap creation
     pdf-reader.tsx          PDF reader with highlight-to-evidence
     gap-discussion.tsx      Team comments and approvals on gaps
@@ -168,12 +180,14 @@ apps/web/
     related-papers-dialog.tsx   Citation-based reading suggestions
     import-runs-dialog.tsx  Experiments from script results files
     team-sync-dialog.tsx    Accounts, teams and workspace sync
-    research-graph.tsx      Interactive perspective graph
     research-workspace.tsx  Original prototype, kept for reference
   lib/
     demo-data.ts            Fictional research examples
+    case-study.ts           Case-study summary, budget sweep and example pair
+    views.ts                Page addresses (#library, #experiments, ...)
     research-data.ts        Runtime validation and source links
     research-data.test.mjs  Data/backup integrity regression tests
+    coverage.ts             Coverage matrix from saved passages
     workspace-merge.ts      Merge-on-import and sync merge rules
     version-history.ts      Versions, comments and approvals
     results-import.ts       JSON/CSV experiment results parsing
@@ -181,13 +195,17 @@ apps/web/
     gap-suggestions.ts      Suggestion grounding and offline matcher
     cloud/                  Accounts, teams and storage (server)
   app/api/                  Paper search, related papers, AI, cloud routes
+  public/case-study/        The case study opened from the first-visit card
   hooks/
     use-persistent-state.ts Browser state persistence and validation
     use-modal-focus.ts      Dialog keyboard focus management
+experiments/fgsm-gradcam/   FGSM x Grad-CAM experiment: code, data checks, results
 scripts/
   smoke-ui.mjs              Chromium end-to-end smoke tests
 docs/
   FRONTEND_QA.md            Manual acceptance checklist
+  screenshots/              Screenshots of each feature
+  brand/                    Re:Gap icon source
 packages/                   Shared UI and monorepo configuration
 .github/workflows/
   ci.yml                    Typecheck, unit tests, build, Biome

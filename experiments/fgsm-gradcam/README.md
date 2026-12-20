@@ -41,7 +41,7 @@ pip install -r requirements.txt
 python fgsm_gradcam.py all --epochs 10 --per-class 100   # trains, then evaluates
 ```
 
-- **Colab:** open `fgsm_gradcam_colab.ipynb` (GPU runtime, a few minutes). On CPU, training takes about 1h45m (4 cores). Evaluation alone takes about 4 minutes.
+- **Colab:** [open `fgsm_gradcam_colab.ipynb` in Colab](https://colab.research.google.com/github/regap-team/regap/blob/main/experiments/fgsm-gradcam/fgsm_gradcam_colab.ipynb) (GPU runtime, a few minutes). On CPU, training takes about 1h45m (4 cores). Evaluation alone takes about 4 minutes.
 - **Evaluate an existing checkpoint:** `python fgsm_gradcam.py evaluate --checkpoint results/resnet18_cifar10.pt`.
 - **Determinism:** seeds are fixed for Python, NumPy and torch, and deterministic algorithms are enabled. Re-running the evaluation on the same checkpoint reproduces every number in `metrics.csv` and `metrics.json` (only the timestamps change). Retraining on a different device or thread count can give slightly different weights and so slightly different numbers.
 - **Data:** CIFAR-10 is downloaded from the official Toronto URL, with Google's Keras mirror as a fallback. Both are checked against the official MD5 `c58f30108f718f92721af3b95e74349a`.
