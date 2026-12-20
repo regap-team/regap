@@ -1,62 +1,54 @@
-/* Overview additions: the first-visit card, the next-step card and the
-   research-question summary (components/case-study-overview.tsx). They use the
-   workspace's own cards, mono labels and --rg-* tokens, so both themes follow. */
-
-.cs-card {
-	min-width: 0;
-	background: var(--rg-surface);
-	border: 1px solid var(--rg-border);
-	border-radius: 18px;
-	box-shadow: var(--rg-elevation);
-}
+/* Overview: the welcome screen and the research-question dashboard
+   (components/case-study-overview.tsx). Uses the shared --rg-* tokens. */
 
 .cs-kicker {
-	display: flex;
-	align-items: center;
-	gap: 7px;
 	margin: 0;
-	color: var(--rg-purple);
-	font-family: var(--font-geist-mono), monospace;
-	font-size: 10px;
-	font-weight: 650;
-	letter-spacing: 0.6px;
+	font-size: 12px;
+	font-weight: 600;
+	letter-spacing: 0.08em;
 	text-transform: uppercase;
+	color: var(--rg-muted);
+}
+
+.cs-muted {
+	color: var(--rg-muted);
 }
 
 .cs-flip {
-	color: var(--rg-peach);
+	color: var(--jr-attack, var(--rg-peach));
 }
 
 .cs-similar {
-	color: var(--rg-purple);
+	color: var(--jr-similar, var(--rg-purple));
 }
 
-/* ---------- First visit and next step ---------- */
+/* ---------- Welcome ---------- */
 .cs-welcome {
-	margin-bottom: 18px;
-	padding: 25px 28px 26px;
+	max-width: 1040px;
+	padding: 28px 0 8px;
 }
 
-.cs-welcome h2 {
-	margin: 10px 0 0;
+.cs-welcome h1 {
+	margin: 14px 0 0;
+	font-family: var(--rg-serif);
+	font-size: clamp(36px, 4.2vw, 56px);
+	font-weight: 500;
+	line-height: 1.08;
+	letter-spacing: -0.8px;
 	color: var(--rg-text);
-	font-size: clamp(18px, 1.65vw, 24px);
-	font-weight: 680;
-	letter-spacing: -0.7px;
-	line-height: 1.2;
 }
 
-.cs-welcome h2 em {
+.cs-welcome h1 em {
+	font-style: italic;
 	color: var(--rg-purple);
-	font-style: normal;
 }
 
 .cs-lede {
-	max-width: 640px;
-	margin: 9px 0 0;
+	max-width: 720px;
+	margin: 18px 0 0;
+	font-size: 17px;
+	line-height: 1.6;
 	color: var(--rg-secondary);
-	font-size: 12px;
-	line-height: 1.65;
 }
 
 .cs-welcome-actions,
@@ -64,13 +56,22 @@
 	display: flex;
 	flex-wrap: wrap;
 	gap: 10px;
-	margin-top: 18px;
+	margin-top: 26px;
+}
+
+.cs-welcome-actions .primary-button,
+.cs-welcome-actions .ghost-button,
+.cs-hero-actions .primary-button,
+.cs-hero-actions .ghost-button {
+	min-height: 44px;
+	padding: 0 18px;
+	font-size: 14px;
 }
 
 .cs-error {
-	margin: 12px 0 0;
+	margin: 14px 0 0;
+	font-size: 14px;
 	color: var(--rg-contradicts);
-	font-size: 12px;
 }
 
 .cs-spin {
@@ -91,25 +92,25 @@
 
 .cs-example {
 	display: grid;
-	gap: 7px;
+	gap: 8px;
 	width: 100%;
-	margin-top: 20px;
-	padding: 18px 20px;
-	color: var(--rg-text);
-	font: inherit;
+	margin-top: 34px;
+	padding: 22px 24px;
 	text-align: left;
-	background: var(--rg-surface-raised);
-	border: 1px solid var(--rg-border-soft);
-	border-radius: 15px;
+	font: inherit;
+	color: var(--rg-text);
+	background: var(--rg-surface);
+	border: 1px solid var(--rg-border);
+	border-radius: 10px;
 	cursor: pointer;
 	transition:
 		border-color 0.15s,
-		background 0.15s;
+		box-shadow 0.15s;
 }
 
 .cs-example:hover:not(:disabled) {
 	border-color: var(--rg-purple);
-	background: var(--rg-hover);
+	box-shadow: var(--rg-elevation);
 }
 
 .cs-example:disabled {
@@ -117,48 +118,87 @@
 	opacity: 0.8;
 }
 
-/* Small labels use the secondary ink so they keep 4.5:1 contrast. */
-.cs-example-label,
-.cs-trace-label {
-	color: var(--rg-secondary);
-	font-family: var(--font-geist-mono), monospace;
-	font-size: 10px;
+.cs-example-label {
+	font-size: 12px;
 	font-weight: 600;
-	letter-spacing: 0.4px;
+	letter-spacing: 0.08em;
 	text-transform: uppercase;
+	color: var(--rg-muted);
 }
 
 .cs-example strong {
-	font-size: 15px;
-	font-weight: 680;
-	letter-spacing: -0.3px;
-	line-height: 1.35;
+	font-family: var(--rg-serif);
+	font-size: 24px;
+	font-weight: 500;
+	line-height: 1.25;
 }
 
 .cs-example-meta {
+	font-size: 14px;
+	line-height: 1.55;
 	color: var(--rg-secondary);
-	font-size: 12px;
-	line-height: 1.6;
 }
 
 .cs-example-open {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
+	margin-top: 4px;
+	font-size: 14px;
+	font-weight: 600;
 	color: var(--rg-purple);
-	font-size: 12px;
-	font-weight: 650;
 }
 
-/* ---------- Research question summary ---------- */
+.cs-steps {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 0;
+	margin: 34px 0 0;
+	padding: 0;
+	list-style: none;
+	border-top: 1px solid var(--jr-rule, var(--rg-text));
+}
+
+.cs-steps li {
+	display: grid;
+	gap: 6px;
+	align-content: start;
+	padding: 18px 18px 6px 0;
+	font-size: 14px;
+	line-height: 1.5;
+	color: var(--rg-secondary);
+}
+
+.cs-steps li + li {
+	padding-left: 18px;
+	border-left: 1px solid var(--rg-border);
+}
+
+.cs-steps svg {
+	color: var(--rg-purple);
+}
+
+.cs-steps strong {
+	font-size: 15px;
+	color: var(--rg-text);
+}
+
+.cs-step-number {
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--rg-muted);
+}
+
+/* ---------- Research-question dashboard ---------- */
 .cs-overview {
 	display: grid;
-	gap: 18px;
-	margin: 18px 0 34px;
+	gap: 0;
+	margin-bottom: 34px;
 }
 
 .cs-hero {
-	padding: 25px 28px 20px;
+	max-width: 1040px;
+	padding: 6px 0 30px;
 }
 
 .cs-hero-meta {
@@ -169,21 +209,23 @@
 }
 
 .cs-status {
-	padding: 3px 9px;
-	color: var(--rg-secondary);
-	font-family: var(--font-geist-mono), monospace;
-	font-size: 10px;
-	font-weight: 650;
-	letter-spacing: 0.4px;
-	text-transform: uppercase;
-	background: var(--rg-surface-raised);
-	border: 1px solid var(--rg-border);
+	padding: 3px 10px;
+	font-size: 12px;
+	font-weight: 600;
 	border-radius: 999px;
+	border: 1px solid var(--rg-border);
+	color: var(--rg-secondary);
+	background: var(--rg-surface);
 }
 
 .cs-status--retain {
-	color: var(--rg-verified);
-	border-color: color-mix(in srgb, var(--rg-verified) 35%, transparent);
+	color: var(--jr-ok, var(--rg-verified));
+	background: var(--jr-ok-soft, transparent);
+	border-color: color-mix(
+		in srgb,
+		var(--jr-ok, var(--rg-verified)) 30%,
+		transparent
+	);
 }
 
 .cs-status--revise {
@@ -194,116 +236,117 @@
 	color: var(--rg-contradicts);
 }
 
-.cs-hero h2 {
-	max-width: 900px;
-	margin: 11px 0 0;
+.cs-hero h1 {
+	margin: 14px 0 0;
+	font-family: var(--rg-serif);
+	font-size: clamp(32px, 3.3vw, 46px);
+	font-weight: 500;
+	line-height: 1.12;
+	letter-spacing: -0.6px;
 	color: var(--rg-text);
-	font-size: clamp(20px, 1.9vw, 28px);
-	font-weight: 680;
-	letter-spacing: -0.9px;
-	line-height: 1.2;
 }
 
 .cs-setup {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 6px 0;
-	margin: 11px 0 0;
-	color: var(--rg-secondary);
-	font-family: var(--font-geist-mono), monospace;
-	font-size: 11px;
+	margin: 16px 0 0;
+	font-size: 15px;
 	line-height: 1.5;
+	color: var(--rg-secondary);
 }
 
 .cs-setup span + span::before {
-	content: "/";
-	margin: 0 9px;
+	content: "·";
+	margin: 0 10px;
 	color: var(--rg-muted);
 }
 
 .cs-trace {
 	display: grid;
 	grid-template-columns: repeat(5, minmax(0, 1fr));
-	border-top: 1px solid var(--rg-border-soft);
+	border-top: 1px solid var(--jr-rule, var(--rg-text));
+	border-bottom: 1px solid var(--rg-border);
 }
 
 .cs-trace button {
 	display: grid;
 	align-content: start;
-	gap: 4px;
-	padding: 16px 20px 18px;
-	color: var(--rg-text);
-	font: inherit;
+	gap: 2px;
+	padding: 16px 16px 18px;
 	text-align: left;
+	font: inherit;
+	color: var(--rg-text);
 	background: none;
 	border: 0;
 	cursor: pointer;
 }
 
 .cs-trace button:first-child {
-	padding-left: 28px;
+	padding-left: 0;
 }
 
 .cs-trace button + button {
-	border-left: 1px solid var(--rg-border-soft);
+	border-left: 1px solid var(--rg-border);
 }
 
 .cs-trace button:hover {
 	background: var(--rg-hover);
 }
 
+.cs-trace-label {
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--rg-muted);
+}
+
 .cs-trace strong {
-	margin-top: 6px;
-	font-size: 31px;
-	font-weight: 650;
-	letter-spacing: -1.2px;
-	line-height: 1;
+	font-family: var(--rg-serif);
+	font-size: 36px;
+	font-weight: 500;
+	line-height: 1.1;
 }
 
 .cs-trace-detail {
+	font-size: 13px;
+	line-height: 1.45;
 	color: var(--rg-secondary);
-	font-size: 11px;
-	line-height: 1.5;
 }
 
 .cs-finding {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-	gap: 40px;
-	padding: 25px 28px;
+	gap: 48px;
+	padding: 36px 0;
+	border-bottom: 1px solid var(--rg-border);
 }
 
 .cs-finding-text {
 	margin: 12px 0 0;
+	font-family: var(--rg-serif);
+	font-size: clamp(22px, 2vw, 28px);
+	line-height: 1.32;
 	color: var(--rg-text);
-	font-size: clamp(17px, 1.5vw, 21px);
-	font-weight: 620;
-	letter-spacing: -0.5px;
-	line-height: 1.45;
 }
 
 .cs-stats {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: 12px;
-	margin: 22px 0 0;
+	gap: 18px;
+	margin: 26px 0 0;
 }
 
 .cs-stats div {
 	display: grid;
 	align-content: start;
-	gap: 5px;
-	padding: 14px;
-	background: var(--rg-surface-raised);
-	border: 1px solid var(--rg-border-soft);
-	border-radius: 13px;
+	gap: 2px;
 }
 
 .cs-stats dt {
 	order: 2;
+	font-size: 13px;
+	font-weight: 600;
 	color: var(--rg-text);
-	font-size: 12px;
-	font-weight: 650;
 }
 
 .cs-stats dd {
@@ -312,18 +355,17 @@
 
 .cs-stat-value {
 	order: 1;
+	font-family: var(--rg-serif);
+	font-size: 30px;
+	line-height: 1.1;
 	color: var(--rg-text);
-	font-size: 26px;
-	font-weight: 650;
-	letter-spacing: -1px;
-	line-height: 1;
 }
 
 .cs-stat-note {
 	order: 3;
-	color: var(--rg-secondary);
-	font-size: 11px;
+	font-size: 13px;
 	line-height: 1.45;
+	color: var(--rg-secondary);
 }
 
 .cs-figure {
@@ -334,12 +376,11 @@
 	display: flex;
 	flex-wrap: wrap;
 	gap: 6px 18px;
-	margin: 0 0 10px;
+	margin: 0 0 8px;
 	padding: 0;
-	font-family: var(--font-geist-mono), monospace;
-	font-size: 10px;
-	font-weight: 600;
 	list-style: none;
+	font-size: 13px;
+	font-weight: 600;
 }
 
 .cs-legend--flip,
@@ -352,18 +393,18 @@
 .cs-legend--flip::before,
 .cs-legend--similar::before {
 	content: "";
-	width: 16px;
+	width: 18px;
 	height: 3px;
 	border-radius: 2px;
 	background: currentColor;
 }
 
 .cs-legend--flip {
-	color: var(--rg-peach);
+	color: var(--jr-attack, var(--rg-peach));
 }
 
 .cs-legend--similar {
-	color: var(--rg-purple);
+	color: var(--jr-similar, var(--rg-purple));
 }
 
 .cs-chart {
@@ -379,13 +420,13 @@
 }
 
 .cs-axis {
-	stroke: var(--rg-border);
+	stroke: var(--rg-text);
 	stroke-width: 1;
 }
 
 .cs-tick {
-	font-family: var(--font-geist-mono), monospace;
-	font-size: 10px;
+	font-family: var(--font-geist-sans), system-ui, sans-serif;
+	font-size: 12px;
 	fill: var(--rg-muted);
 }
 
@@ -398,41 +439,41 @@
 
 .cs-line--flip,
 .cs-dot--flip {
-	stroke: var(--rg-peach);
+	stroke: var(--jr-attack, var(--rg-peach));
 }
 
 .cs-line--similar,
 .cs-dot--similar {
-	stroke: var(--rg-purple);
+	stroke: var(--jr-similar, var(--rg-purple));
 }
 
 .cs-dot {
-	fill: var(--rg-surface);
+	fill: var(--rg-bg);
 	stroke-width: 2.5;
 }
 
 .cs-value {
-	font-family: var(--font-geist-mono), monospace;
-	font-size: 10px;
-	font-weight: 650;
+	font-family: var(--font-geist-sans), system-ui, sans-serif;
+	font-size: 12px;
+	font-weight: 600;
 	paint-order: stroke;
-	stroke: var(--rg-surface);
+	stroke: var(--rg-bg);
 	stroke-width: 4px;
 }
 
 .cs-value--flip {
-	fill: var(--rg-peach);
+	fill: var(--jr-attack, var(--rg-peach));
 }
 
 .cs-value--similar {
-	fill: var(--rg-purple);
+	fill: var(--jr-similar, var(--rg-purple));
 }
 
 .cs-figure figcaption {
 	margin-top: 8px;
+	font-size: 13px;
+	line-height: 1.5;
 	color: var(--rg-secondary);
-	font-size: 11px;
-	line-height: 1.6;
 }
 
 .cs-section-head {
@@ -441,15 +482,15 @@
 	align-items: baseline;
 	justify-content: space-between;
 	gap: 8px 18px;
-	margin-bottom: 16px;
+	margin-bottom: 18px;
 }
 
-.cs-section-head h3 {
+.cs-section-head h2 {
 	margin: 0;
+	font-family: var(--rg-serif);
+	font-size: 26px;
+	font-weight: 500;
 	color: var(--rg-text);
-	font-size: clamp(16px, 1.4vw, 20px);
-	font-weight: 680;
-	letter-spacing: -0.6px;
 }
 
 .cs-section-head p {
@@ -458,19 +499,19 @@
 	align-items: center;
 	gap: 6px 14px;
 	margin: 0;
+	font-size: 14px;
 	color: var(--rg-secondary);
-	font-size: 12px;
 }
 
-.cs-example-pair,
-.cs-evidence {
-	padding: 25px 28px;
+.cs-example-pair {
+	padding: 36px 0;
+	border-bottom: 1px solid var(--rg-border);
 }
 
 .cs-pair {
 	display: grid;
 	grid-template-columns: minmax(0, 280px) minmax(0, 280px) minmax(220px, 1fr);
-	gap: 20px;
+	gap: 24px;
 	align-items: start;
 }
 
@@ -495,68 +536,81 @@
 	aspect-ratio: 1;
 	object-fit: cover;
 	image-rendering: pixelated;
-	background: var(--rg-surface-raised);
 	border: 1px solid var(--rg-border);
-	border-radius: 10px;
+	border-radius: 4px;
+	background: var(--rg-surface-raised);
 }
 
 .cs-pair-side figcaption {
 	display: grid;
 	gap: 4px;
 	margin-top: 10px;
+	font-size: 13px;
 	color: var(--rg-secondary);
-	font-size: 12px;
 }
 
-.cs-pair-side figcaption > span:first-child {
-	color: var(--rg-secondary);
-	font-family: var(--font-geist-mono), monospace;
-	font-size: 10px;
-	letter-spacing: 0.3px;
+.cs-pair-outcome {
+	font-size: 14px;
 }
 
 .cs-label {
+	font-size: 17px;
 	color: var(--rg-text);
-	font-size: 15px;
-	font-weight: 680;
 }
 
 .cs-label--flip {
-	color: var(--rg-peach);
+	color: var(--jr-attack, var(--rg-peach));
 }
 
 .cs-pair-verdict {
 	display: grid;
 	gap: 10px;
 	padding: 18px 20px;
-	background: var(--rg-surface-raised);
-	border: 1px solid var(--rg-border-soft);
-	border-radius: 15px;
+	background: var(--rg-surface);
+	border: 1px solid var(--rg-border);
+	border-radius: 10px;
 }
 
 .cs-pair-verdict p {
 	margin: 0;
+	font-size: 15px;
+	line-height: 1.55;
 	color: var(--rg-text);
-	font-size: 13px;
-	line-height: 1.6;
 }
 
 .cs-pair-verdict .cs-pair-note {
-	color: var(--rg-secondary);
-	font-size: 11px;
+	font-size: 13px;
+	color: var(--rg-muted);
+}
+
+.cs-overview > .series-stack {
+	margin-top: 36px;
+}
+
+.cs-evidence {
+	padding: 36px 0 0;
 }
 
 .cs-evidence-grid {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: 14px;
+	gap: 16px;
 	align-items: start;
+}
+
+.cs-welcome--compact h1 {
+	font-size: clamp(30px, 3vw, 42px);
+}
+
+.regap-main .cs-overview + .atlas-overview,
+.regap-main .cs-welcome + .atlas-overview {
+	margin-top: 8px;
 }
 
 @media (max-width: 1100px) {
 	.cs-finding {
 		grid-template-columns: minmax(0, 1fr);
-		gap: 26px;
+		gap: 28px;
 	}
 
 	.cs-pair {
@@ -573,22 +627,14 @@
 }
 
 @media (max-width: 760px) {
-	.cs-welcome,
-	.cs-hero,
-	.cs-finding,
-	.cs-example-pair,
-	.cs-evidence {
-		padding: 20px 18px;
-	}
-
 	.cs-trace {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 
 	.cs-trace button,
 	.cs-trace button:first-child {
-		padding: 14px 18px;
-		border-bottom: 1px solid var(--rg-border-soft);
+		padding: 14px 12px;
+		border-bottom: 1px solid var(--rg-border);
 	}
 
 	.cs-trace button + button {
@@ -596,7 +642,7 @@
 	}
 
 	.cs-trace button:nth-child(even) {
-		border-left: 1px solid var(--rg-border-soft);
+		border-left: 1px solid var(--rg-border);
 	}
 
 	.cs-trace button:last-child {
@@ -605,16 +651,35 @@
 	}
 
 	.cs-trace strong {
-		font-size: 26px;
+		font-size: 30px;
 	}
 
-	.cs-stats,
+	.cs-stats {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 14px;
+	}
+
+	.cs-steps {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.cs-steps li,
+	.cs-steps li + li {
+		padding: 14px 0;
+		border-left: 0;
+		border-bottom: 1px solid var(--rg-border);
+	}
+
 	.cs-pair,
 	.cs-evidence-grid {
 		grid-template-columns: minmax(0, 1fr);
 	}
 
-	/* One setup item per line instead of a wrapped, slash-separated run. */
+	.cs-lede {
+		font-size: 16px;
+	}
+
+	/* One setup item per line instead of a wrapped, dot-separated run. */
 	.cs-setup {
 		flex-direction: column;
 		gap: 2px;
