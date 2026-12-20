@@ -1,0 +1,50 @@
+/* Paper kit section in the gap inspector: exports a LaTeX project. */
+
+.paper-kit {
+	margin: 1.1rem 0 0.4rem;
+	padding-top: 0.9rem;
+	border-top: 1px solid var(--rg-border);
+}
+
+.paper-kit h4 {
+	display: flex;
+	align-items: center;
+	gap: 0.45rem;
+}
+
+.paper-kit-text {
+	margin-top: 0.35rem;
+	color: var(--rg-secondary);
+	font-size: 0.8rem;
+	line-height: 1.5;
+}
+
+.paper-kit-counts {
+	margin-top: 0.45rem;
+	color: var(--rg-muted);
+	font-size: 0.74rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.paper-kit-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin-top: 0.7rem;
+}
+
+.paper-kit-actions .ghost-button {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	min-height: 2rem;
+	padding: 0.3rem 0.75rem;
+	font-size: 0.78rem;
+}
+
+.paper-kit-status {
+	margin-top: 0.55rem;
+	color: var(--rg-secondary);
+	font-size: 0.76rem;
+	line-height: 1.5;
+}

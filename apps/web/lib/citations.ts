@@ -1,3 +1,4 @@
+import { texAscii } from "./latex.ts";
 import type { Paper } from "./research-models";
 
 const LATEX_SPECIALS: Record<string, string> = {
@@ -89,14 +90,25 @@ function looksLikeConference(venue: string) {
 	);
 }
 
-export function paperToBibtex(paper: Paper, key: string) {
+/**
+ * One BibTeX entry. With `ascii`, accents and symbols are written as TeX
+ * commands ({\"{o}}, {$\varepsilon$}) so classic BibTeX styles and pdfLaTeX
+ * handle them; otherwise Unicode is kept for biber/BibLaTeX.
+ */
+export function paperToBibtex(
+	paper: Paper,
+	key: string,
+	options: { ascii?: boolean } = {},
+) {
+	const text = (value: string) =>
+		options.ascii ? texAscii(escapeBibtex(value)) : escapeBibtex(value);
 	const venue = parseVenue(paper.venue, paper.year);
 	const conference = looksLikeConference(paper.venue);
 	const fields: Array<[string, string | undefined]> = [
-		["title", `{${escapeBibtex(paper.title)}}`],
-		["author", escapeBibtex(bibtexAuthors(paper.authors))],
+		["title", `{${text(paper.title)}}`],
+		["author", text(bibtexAuthors(paper.authors))],
 		["year", paper.year ? String(paper.year) : undefined],
-		[conference ? "booktitle" : "journal", escapeBibtex(venue.journal)],
+		[conference ? "booktitle" : "journal", text(venue.journal)],
 		["volume", venue.volume],
 		["number", venue.number],
 		["pages", venue.pages],

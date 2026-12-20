@@ -4,10 +4,9 @@ import {
 	SETUP_FIELDS,
 	setupCompleteness,
 } from "./experiment-setup.ts";
+import { latexEscape, oneLine } from "./latex.ts";
 
-function oneLine(text: string) {
-	return text.replace(/\s+/g, " ").trim();
-}
+export { latexEscape };
 
 function markdownCell(text: string, mono: boolean) {
 	const value = oneLine(text).replaceAll("|", "\\|");
@@ -50,120 +49,6 @@ export function setupMarkdown(
 	return lines.join("\n");
 }
 
-const LATEX_TEXT: Record<string, string> = {
-	"\\": "\\textbackslash{}",
-	"{": "\\{",
-	"}": "\\}",
-	$: "\\$",
-	"&": "\\&",
-	"#": "\\#",
-	"^": "\\textasciicircum{}",
-	_: "\\_",
-	"%": "\\%",
-	"~": "\\textasciitilde{}",
-	"<": "\\textless{}",
-	">": "\\textgreater{}",
-	"|": "\\textbar{}",
-	ε: "$\\varepsilon$",
-	"×": "$\\times$",
-	"±": "$\\pm$",
-	"≥": "$\\geq$",
-	"≤": "$\\leq$",
-	"≈": "$\\approx$",
-	"→": "$\\rightarrow$",
-	"∞": "$\\infty$",
-	"∇": "$\\nabla$",
-	"·": "$\\cdot$",
-	"–": "--",
-	"—": "---",
-	"…": "\\ldots{}",
-	"‘": "`",
-	"’": "'",
-	"“": "``",
-	"”": "''",
-	"°": "\\textdegree{}",
-	"−": "-",
-	"′": "'",
-	"²": "\\textsuperscript{2}",
-	"³": "\\textsuperscript{3}",
-	"∈": "$\\in$",
-	"≠": "$\\neq$",
-	"√": "$\\surd$",
-	"∑": "$\\sum$",
-	"∂": "$\\partial$",
-	ℓ: "$\\ell$",
-	"‖": "$\\|$",
-	"∥": "$\\|$",
-	"∼": "$\\sim$",
-	"⊙": "$\\odot$",
-	"⊕": "$\\oplus$",
-	"½": "1/2",
-	"¼": "1/4",
-	"¾": "3/4",
-	µ: "$\\mu$",
-	"©": "\\textcopyright{}",
-	"®": "\\textregistered{}",
-};
-
-const GREEK: Record<string, string> = {
-	α: "alpha",
-	β: "beta",
-	γ: "gamma",
-	δ: "delta",
-	ζ: "zeta",
-	η: "eta",
-	θ: "theta",
-	ι: "iota",
-	κ: "kappa",
-	λ: "lambda",
-	μ: "mu",
-	ν: "nu",
-	ξ: "xi",
-	π: "pi",
-	ρ: "rho",
-	σ: "sigma",
-	τ: "tau",
-	υ: "upsilon",
-	φ: "phi",
-	χ: "chi",
-	ψ: "psi",
-	ω: "omega",
-	Γ: "Gamma",
-	Δ: "Delta",
-	Θ: "Theta",
-	Λ: "Lambda",
-	Ξ: "Xi",
-	Π: "Pi",
-	Σ: "Sigma",
-	Φ: "Phi",
-	Ψ: "Psi",
-	Ω: "Omega",
-};
-
-function latexChar(char: string): string {
-	const mapped = LATEX_TEXT[char];
-	if (mapped !== undefined) return mapped;
-	const greek = GREEK[char];
-	if (greek) return `$\\${greek}$`;
-	const code = char.codePointAt(0) ?? 0;
-	// ASCII and Latin-1 letters work in pdfLaTeX; anything else is reduced to
-	// its base letter (ő → o) or dropped as "?" so the table always compiles.
-	if (
-		code < 0x80 ||
-		(code >= 0xc0 && code <= 0xff && code !== 0xd7 && code !== 0xf7)
-	)
-		return char;
-	const base = char.normalize("NFKD").replace(/[^\x20-\x7e]/g, "");
-	return base
-		? [...base].map((part) => LATEX_TEXT[part] ?? part).join("")
-		: "?";
-}
-
-/** Escape text for LaTeX, so the table compiles with pdfLaTeX. */
-export function latexEscape(text: string): string {
-	return [...oneLine(text)].map(latexChar).join("");
-}
-
 /** Monospace value; long hashes may break every 8 characters. */
 function latexMono(text: string): string {
 	const value = oneLine(text);
@@ -171,7 +56,8 @@ function latexMono(text: string): string {
 	const escaped = hash
 		? (value.match(/.{1,8}/g) ?? []).map(latexEscape).join("\\allowbreak{}")
 		: latexEscape(value);
-	return `\\texttt{${escaped}}`;
+	// "-{}-" keeps "--epochs" from turning into an en dash in T1 fonts.
+	return `\\texttt{${escaped.replace(/-(?=-)/g, "-{}")}}`;
 }
 
 function latexLabel(id: string) {

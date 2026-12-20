@@ -27,6 +27,7 @@ import {
 	type CellState,
 	type CoverageCell,
 	type CoverageFilter,
+	CUSTOM_TERMS_STORAGE_KEY,
 	type CustomTerm,
 	cleanTermLabel,
 	draftGapFromCell,
@@ -197,7 +198,7 @@ export function CoverageMatrixView({
 }: CoverageMatrixViewProps) {
 	const baseId = useId();
 	const [customTerms, setCustomTerms] = usePersistentState<CustomTerm[]>(
-		"regap:coverage-terms:v1",
+		CUSTOM_TERMS_STORAGE_KEY,
 		[],
 		isCustomTermList,
 	);
